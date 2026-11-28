@@ -427,6 +427,8 @@ const STEPS = [
   ["s_booked","تم الحجز في Fresha",""],
   ["s_confirmed","أرسلنا رسالة التأكيد","تأكيد الحجز"],
   ["s_location","استلمنا اللوكيشن","طلب اللوكيشن"],
+  ["s_arrived","أرسلنا رسالة الوصول","عند الوصول"],
+  ["s_closed","قفلنا الطلب في Fresha",""],
   ["s_review","أرسلنا رسالة التقييم","بعد الخدمة (طلب التقييم)"]
 ];
 const stepsDone = a => STEPS.filter(([k]) => a[k]).length;
@@ -459,11 +461,11 @@ function vToday(){
   if(!dayAppts.length && !dayG.length) h += `<div class="empty" style="padding:14px">ما فيه مواعيد بهاليوم.</div>`;
   h += `<button class="btn soft block" onclick="formAppt(null,null,{date:selDay})">+ موعد في ${selDay===t?"اليوم":shortDate(selDay)}</button>`;
   // تذكير بالمتابعة
-  const follow = appts.filter(a => a.date !== selDay && ((a.date >= t && (!a.s_confirmed || !a.s_location)) || (a.date < t && a.date >= addDays(t,-14) && !a.s_review)));
+  const follow = appts.filter(a => a.date !== selDay && ((a.date >= t && (!a.s_confirmed || !a.s_location)) || (a.date < t && a.date >= addDays(t,-14) && (!a.s_closed || !a.s_review))));
   if(follow.length){
     h += `<div class="section-title"><h2>لا تنسين 💜</h2><span class="meta">مواعيد ناقصها خطوة</span></div>`;
     h += follow.map(a => {
-      const miss = a.date < t ? "رسالة التقييم" : [!a.s_confirmed && "التأكيد", !a.s_location && "اللوكيشن"].filter(Boolean).join(" و");
+      const miss = a.date < t ? [!a.s_closed && "قفل الطلب في Fresha", !a.s_review && "رسالة التقييم"].filter(Boolean).join(" و") : [!a.s_confirmed && "التأكيد", !a.s_location && "اللوكيشن"].filter(Boolean).join(" و");
       return `<div class="card clickable" style="padding:10px 14px" onclick="selDay='${a.date}';calMonth='${a.date.slice(0,7)}';render()">
         <div class="row between"><div><b>${esc(a.client)}</b> <span class="meta">${shortDate(a.date)}</span></div><span class="tag warn">ناقص ${miss}</span></div></div>`;
     }).join("");
