@@ -696,22 +696,52 @@ function formGift(id, preset){
     ${g.no?`<div class="meta">رقم البطاقة: <bdi>${esc(g.no)}</bdi></div>`:""}
     ${S("g_src","نوعها",g._src||"november",[["november","هدية من نوفمبر"],["client","طلب عميلة (تهدي أحد)"]])}
     ${S("g_type","نوع البطاقة",g.type||"كلاسيك",GIFT_TYPES.map(t => [t,t]))}
-    <div class="two">${F("g_from","من",g.from||"")}${F("g_to","إلى",g.to||"")}</div>
+    <div class="two">${F("g_from","من (اللي أهدت)",g.from||"")}${F("g_fromPhone","رقمها",giftPhone(g.from)||g.fromPhone||"","tel","05xxxxxxxx")}</div>
+    <div class="two">${F("g_to","إلى (المُهدى لها)",g.to||"")}${F("g_toPhone","رقمها",giftPhone(g.to)||g.toPhone||"","tel","05xxxxxxxx")}</div>
     <label class="f" for="g_service">الخدمة</label><input class="inp" id="g_service" list="giftSvc" value="${esc(g.service||"")}">
     <datalist id="giftSvc">${GIFT_SVCS.map(x => `<option value="${esc(x)}">`).join("")}</datalist>
     <div class="two">${F("g_sent","تاريخ الإرسال",g.sent||"","date")}${F("g_used","تاريخ الاستخدام",g.used||"","date")}</div>
     ${S("g_part","استخدمت جزء بس؟",g.part||"",[["","لا"],["مساج","استخدمت المساج (باقي المانيكير)"],["أظافر","استخدمت الأظافر (باقي المساج)"]])}
     <div class="meta" style="margin-top:6px">تنتهي بعد ٣ شهور من تاريخ الإرسال، تنحسب تلقائي.</div>
+    <label class="f" for="g_smpFile">📎 ملف العينة للي أهدت (اختياري)</label>
+    <input class="inp" id="g_smpFile" type="file" accept="application/pdf,image/*">
+    <label class="f" for="g_cardFile">📎 ملف القيفت كارد للمُهدى لها (اختياري)</label>
+    <input class="inp" id="g_cardFile" type="file" accept="application/pdf,image/*">
+    <div class="meta" style="margin-top:6px">إذا ما رفعتي ملف، التطبيق يسويه تلقائي من التصميم بالأسماء ورقم البطاقة. بعد الحفظ تطلع لك أزرار الإرسال على الواتس.</div>
     ${actions(`saveGift('${id||""}')`, id?`remove('gifts','${id}');closeSheet()`:"")}`);
 }
-function saveGift(id){
+function saveGiftClient(name, phone){
+  name = String(name||"").trim(); phone = String(phone||"").trim(); if(!name) return;
+  let c = DB.clients.find(x => x.name === name);
+  if(!c){ if(!phone) return; upsert("clients", {id:uid(), name, phone, area:"", notes:"", feedback:"", birthday:"", door:"", location:""}); }
+  else if(phone && c.phone !== phone) upsert("clients", {...c, phone});
+}
+async function saveGift(id){
   const to = val("g_to"); if(!to){ toast("اكتبي اسم المستلمة"); return; }
   if(!val("g_sent")){ toast("اختاري تاريخ الإرسال"); return; }
   const old = DB.gifts.find(x => x.id === id) || {};
   const n = {...old, id: id || uid(), _src: val("g_src"), type: val("g_type"), from: val("g_from"), to, service: val("g_service"), sent: val("g_sent"), used: val("g_used"), part: val("g_part")};
   if(n.sent !== old.sent) n.expires = "";
   if(!n.no) n.no = nextGiftNo();
+  saveGiftClient(n.from, val("g_fromPhone")); saveGiftClient(n.to, val("g_toPhone"));
+  const sf = $("#g_smpFile").files[0], cf = $("#g_cardFile").files[0];
+  if(sf) await giftFilePut(n.id + ":smp", sf);
+  if(cf) await giftFilePut(n.id + ":card", cf);
   upsert("gifts", n); closeSheet(); toast("انحفظ ✓ " + n.no);
+  setTimeout(() => openSample(n.id), 350);
+}
+/* ملفات القيفت كارد المرفوعة (تنحفظ على نفس الجوال) */
+const GIFT_FILES = {};
+function giftIdb(){ return new Promise((ok, no) => { try{ const r = indexedDB.open("nov_gift_files", 1); r.onupgradeneeded = () => r.result.createObjectStore("f"); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }catch(e){ no(e); } }); }
+async function giftFilePut(key, file){
+  GIFT_FILES[key] = file;
+  try{ const db = await giftIdb(); await new Promise(ok => { const t = db.transaction("f", "readwrite"); t.objectStore("f").put({name: file.name, type: file.type, blob: file}, key); t.oncomplete = ok; t.onerror = ok; }); }catch(e){}
+}
+async function giftFileGet(key){
+  if(GIFT_FILES[key]) return GIFT_FILES[key];
+  try{ const db = await giftIdb(); const v = await new Promise(ok => { const r = db.transaction("f").objectStore("f").get(key); r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); });
+    if(v) return GIFT_FILES[key] = new File([v.blob], v.name, {type: v.type}); }catch(e){}
+  return null;
 }
 
 /* عينة القيفت كارد */
@@ -847,11 +877,17 @@ async function openSample(id){
     SAMPLE = {g, smp: new File([await toBlob(smp)], `عينة ${g.no}.jpg`, {type:"image/jpeg"}),
       ins: new File([await toBlob(ins)], `${g.no} من الداخل.jpg`, {type:"image/jpeg"}),
       out: new File([await (await fetch("cards/" + k + "-out.jpg")).blob()], `${g.no} من الخارج.jpg`, {type:"image/jpeg"}), smpPdf, cardPdf};
+    const upS = await giftFileGet(g.id + ":smp"), upC = await giftFileGet(g.id + ":card");
+    if(upS) SAMPLE.smpPdf = upS;
+    if(upC) SAMPLE.cardPdf = upC;
+    SAMPLE.upS = upS; SAMPLE.upC = upC;
     $("#smpBox").outerHTML = `<img src="${URL.createObjectURL(SAMPLE.smp)}" style="width:100%;border-radius:14px;border:1px solid var(--line);margin-top:10px" alt="العينة">
       <label class="f">١. للي أهدت (${esc(g.from||"")}${giftPhone(g.from)?" · "+esc(giftPhone(g.from)):""})</label>
+      ${SAMPLE.upS?`<div class="meta">📎 ينرسل ملفك: ${esc(SAMPLE.upS.name)}</div>`:""}
       <button class="btn wa block" onclick="sendSample()">${I.wa} أرسلي العينة PDF + رسالتها</button>
       ${giftPhone(g.from)?`<button class="btn ghost block" onclick="giftWa('from')">أو افتحي محادثتها (الرسالة بس)</button>`:""}
       <label class="f">٢. لصاحبة الهدية (${esc(g.to||"")}${giftPhone(g.to)?" · "+esc(giftPhone(g.to)):""})</label>
+      ${SAMPLE.upC?`<div class="meta">📎 ينرسل ملفك: ${esc(SAMPLE.upC.name)}</div>`:""}
       <button class="btn wa block" onclick="sendCard()">${I.wa} أرسلي القيفت كارد PDF + الرسالة</button>
       ${giftPhone(g.to)?`<button class="btn ghost block" onclick="giftWa('to')">أو افتحي محادثتها (الرسالة بس)</button>`:""}
       <div class="meta" style="margin-top:8px">اضغطي الزر ← واتساب ← اختاري محادثتها، ويروح الملف والرسالة مع بعض. إذا ما طلعت الرسالة، تراها منسوخة: الصقيها.</div>`;
@@ -896,6 +932,7 @@ function vMessages(){
   const list = DB.messages.filter(m => m.cat === cat).sort(byOrder);
   let h = head("الرسائل الجاهزة", "اضغطي «نسخ» أو «واتساب»");
   h += seg("messages", [["wa","ردود الواتس"],["after","بعد الموعد"],["gift","القيفت كارد"],["inf","المشاهير"]]);
+  if(cat === "gift") h += `<button class="btn wa block" style="margin-bottom:12px" onclick="formGift(null,{_src:'client'})">🎁 قيفت كارد جديدة: عبّي البيانات وأرسلي</button>`;
   if(cat === "gift") h += fileCard("gift-cards.pdf", "November-Gift-Cards.pdf", "ملف القيفت كارد PDF", "ترسلينه مع رسالة طلب بيانات القيفت كارد");
   h += list.map(m => `<div class="card"><div class="row between"><h3 class="grow">${esc(m.title)}</h3>
       <button class="iconbtn" onclick="formMessage(DB.messages.find(x=>x.id==='${m.id}'))" aria-label="تعديل">${I.edit}</button></div>
