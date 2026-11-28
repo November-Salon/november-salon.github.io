@@ -1,0 +1,18 @@
+{
+  "name": "November Home Salon",
+  "short_name": "نوفمبر",
+  "description": "تطبيق إدارة نوفمبر: المواعيد، العميلات، الخدمات، الرسائل، المحتوى، والمشاهير",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F5F1EB",
+  "theme_color": "#F5F1EB",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
