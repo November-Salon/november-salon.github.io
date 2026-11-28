@@ -126,6 +126,8 @@ nav.tabs button.on::after{content:"";width:18px;height:2px;background:var(--gold
 label.f{display:block;margin:10px 0 4px;font-size:14px;color:var(--taupe);font-weight:500}
 .inp{width:100%;min-height:50px;border:1px solid var(--line);border-radius:14px;background:#fff;padding:10px 14px;font-size:16px}
 textarea.inp{min-height:110px;resize:vertical;line-height:1.7}
+input.inp[type=date],input.inp[type=time]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;box-sizing:border-box;text-align:right}
+.two>*{min-width:0}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .search{margin-bottom:10px}
 .toast{position:fixed;left:50%;bottom:calc(100px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);
@@ -701,8 +703,8 @@ function formGift(id, preset){
     <div class="two">${F("g_to","إلى (المُهدى لها)",g.to||"")}${F("g_toPhone","رقمها",giftPhone(g.to)||g.toPhone||"","tel","05xxxxxxxx")}</div>
     <label class="f" for="g_service">الخدمة</label><input class="inp" id="g_service" list="giftSvc" value="${esc(g.service||"")}">
     <datalist id="giftSvc">${GIFT_SVCS.map(x => `<option value="${esc(x)}">`).join("")}</datalist>
-    <div class="two">${F("g_sent","تاريخ الإرسال",g.sent||"","date")}${F("g_used","تاريخ الاستخدام",g.used||"","date")}</div>
-    ${S("g_part","استخدمت جزء بس؟",g.part||"",[["","لا"],["مساج","استخدمت المساج (باقي المانيكير)"],["أظافر","استخدمت الأظافر (باقي المساج)"]])}
+    ${id ? `<div class="two">${F("g_sent","تاريخ الإرسال",g.sent||"","date")}${F("g_used","تاريخ الاستخدام",g.used||"","date")}</div>
+    ${S("g_part","استخدمت جزء بس؟",g.part||"",[["","لا"],["مساج","استخدمت المساج (باقي المانيكير)"],["أظافر","استخدمت الأظافر (باقي المساج)"]])}` : F("g_sent","تاريخ الإرسال",g.sent||"","date")}
     <div class="meta" style="margin-top:6px">تنتهي بعد ٣ شهور من تاريخ الإرسال، تنحسب تلقائي.</div>
     ${id?`<div class="meta" id="g_curFiles" style="margin-top:8px"></div>`:""}
     <label class="f" for="g_smpFile">📎 ملف العينة للي أهدت (اختياري)</label>
