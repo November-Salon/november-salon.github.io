@@ -9,6 +9,21 @@
  */
 
 const EVENT_COLS = { appointments: true, occasions: true };
+const TZ = 'Asia/Riyadh';
+const MORNING_HOUR = 9; // تذكير الصباح الساعة ٩
+
+function at_(ymd, hm) { return Utilities.parseDate(String(ymd) + ' ' + (hm || '12:00'), TZ, 'yyyy-MM-dd HH:mm'); }
+
+/* تذكيرات المواعيد: الصباح الساعة ٩، وقبل ٣ ساعات، وقبل ساعة، وقبل نص ساعة */
+function apptReminders_(ev, start, ymd) {
+  ev.removeAllReminders();
+  const morning = at_(ymd, ('0' + MORNING_HOUR).slice(-2) + ':00');
+  const mins = Math.round((start.getTime() - morning.getTime()) / 60000);
+  if (mins > 180) ev.addPopupReminder(mins);
+  ev.addPopupReminder(180);
+  ev.addPopupReminder(60);
+  ev.addPopupReminder(30);
+}
 
 /* التبويبات الموجودة عندكم، وأسماء أعمدتها */
 const MAPPED = {
@@ -57,12 +72,13 @@ function handle_(req) {
         cols[name] = readAll_(sh);
       });
       Object.keys(MAPPED).forEach(function (c) { cols[c] = mappedRead_(ss, c); });
+      syncMappedEvents_(cols);
       return { ok: true, cols: cols, gcal: calendarEvents_() };
     }
     if (MAPPED[req.col]) {
-      if (req.action === 'upsert') return { ok: true, item: mappedWrite_(ss, req.col, req.item) };
+      if (req.action === 'upsert') { const it = mappedWrite_(ss, req.col, req.item); syncOne_(req.col, it); return { ok: true, item: it }; }
       if (req.action === 'bulk') { (req.items || []).forEach(function (it) { mappedWrite_(ss, req.col, it); }); return { ok: true }; }
-      if (req.action === 'del') { mappedDelete_(ss, req.col, req.id); return { ok: true }; }
+      if (req.action === 'del') { mappedDelete_(ss, req.col, req.id); syncOne_(req.col, { id: req.id, _deleted: true }); return { ok: true }; }
     }
     if (req.action === 'upsert') {
       const sh = sheet_(ss, req.col);
@@ -309,10 +325,83 @@ function mappedDelete_(ss, col, id) {
   });
 }
 
+/* ---------------- كالندر المشاهير والقيفت كارد ---------------- */
+function addMonths_(ymd, n) {
+  const a = String(ymd).split('-').map(Number); if (!a[0]) return '';
+  const d = new Date(a[0], a[1] - 1 + n, 1);
+  const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + Math.min(a[2], last)).slice(-2);
+}
+
+/* وش المفروض يكون في الكالندر لهذا العنصر */
+function wantedEvent_(col, it) {
+  if (!it || it._deleted) return null;
+  if (col === 'influencers') {
+    if (!it.date || !/^\d{4}-\d{2}-\d{2}$/.test(it.date)) return null;
+    return { date: it.date, title: '⭐ موعد مشهورة: ' + (it.name || '') + (it.tiktok ? ' ' + it.tiktok : ''),
+      desc: ['الخدمة: ' + (it.service || ''), 'الواتس: ' + (it.phone || ''), it.notes || ''].join('\n'), remind: [240, 900] };
+  }
+  if (col === 'gifts') {
+    if (it.used && !it.part) return null;
+    const exp = /^\d{4}-\d{2}-\d{2}$/.test(it.expires) ? it.expires : addMonths_(it.sent, 3);
+    if (!exp || exp < Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd')) return null;
+    return { date: exp, title: '🎁 تنتهي قيفت كارد: ' + (it.to || '') + (it.from ? ' (من ' + it.from + ')' : ''),
+      desc: ['الخدمة: ' + (it.service || ''), it.no ? 'رقم البطاقة: ' + it.no : '', it.part ? 'استخدمت: ' + it.part : ''].join('\n'),
+      remind: [14 * 24 * 60 - 9 * 60, 3 * 24 * 60 - 9 * 60] };
+  }
+  return null;
+}
+
+function syncOne_(col, it, props, cal) {
+  if (col !== 'gifts' && col !== 'influencers') return;
+  try {
+    props = props || PropertiesService.getScriptProperties();
+    const key = 'ev_' + col + '_' + it.id;
+    const saved = props.getProperty(key); // "eventId|date|title"
+    const want = wantedEvent_(col, it);
+    const sig = want ? want.date + '|' + want.title : '';
+    if (saved && saved.slice(saved.indexOf('|') + 1) === sig) return;
+    cal = cal || CalendarApp.getDefaultCalendar();
+    let ev = null;
+    if (saved) { try { ev = cal.getEventById(saved.split('|')[0]); } catch (e) { ev = null; } }
+    if (!want) { if (ev) ev.deleteEvent(); props.deleteProperty(key); return; }
+    const day = at_(want.date);
+    if (ev) { ev.setTitle(want.title); ev.setAllDayDate(day); ev.setDescription(want.desc); }
+    else { ev = cal.createAllDayEvent(want.title, day, { description: want.desc }); }
+    ev.removeAllReminders();
+    want.remind.forEach(function (m) { ev.addPopupReminder(m); });
+    props.setProperty(key, ev.getId() + '|' + sig);
+  } catch (err) {}
+}
+
+function syncMappedEvents_(cols) {
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const all = props.getProperties();
+    let cal = null;
+    const started = Date.now();
+    ['influencers', 'gifts'].forEach(function (col) {
+      const seen = {};
+      (cols[col] || []).forEach(function (it) {
+        seen['ev_' + col + '_' + it.id] = true;
+        if (Date.now() - started > 20000) return; // الباقي بالمرة الجاية
+        const want = wantedEvent_(col, it), saved = all['ev_' + col + '_' + it.id];
+        const sig = want ? want.date + '|' + want.title : '';
+        if ((saved ? saved.slice(saved.indexOf('|') + 1) : '') === sig) return;
+        cal = cal || CalendarApp.getDefaultCalendar();
+        syncOne_(col, it, props, cal);
+      });
+      Object.keys(all).forEach(function (k) {
+        if (k.indexOf('ev_' + col + '_') === 0 && !seen[k]) syncOne_(col, { id: k.slice(('ev_' + col + '_').length), _deleted: true }, props, cal);
+      });
+    });
+  } catch (err) {}
+}
+
 /* ---------------- قوقل كالندر ---------------- */
 function calendarEvents_() {
   try {
-    const tz = Session.getScriptTimeZone();
+    const tz = TZ;
     const now = new Date();
     const from = new Date(now.getTime() - 35 * 86400000), to = new Date(now.getTime() + 100 * 86400000);
     return CalendarApp.getDefaultCalendar().getEvents(from, to).map(function (ev) {
@@ -321,7 +410,7 @@ function calendarEvents_() {
         id: ev.getId(), title: ev.getTitle(), allDay: ev.isAllDayEvent(),
         date: Utilities.formatDate(st, tz, 'yyyy-MM-dd'), time: Utilities.formatDate(st, tz, 'HH:mm')
       };
-    }).filter(function (e) { return e.title.indexOf('🗓 ') !== 0; });
+    }).filter(function (e) { return !/^(🗓|⭐|🎁) /.test(e.title); });
   } catch (err) { return []; }
 }
 
@@ -331,17 +420,16 @@ function withEvent_(col, item) {
     const cal = CalendarApp.getDefaultCalendar();
     let ev = null;
     if (item.eventId) { try { ev = cal.getEventById(item.eventId); } catch (e) { ev = null; } }
-    const d = String(item.date).split('-').map(Number);
-    if (col === 'appointments') {
-      const t = String(item.time || '14:00').split(':').map(Number);
-      const start = new Date(d[0], d[1] - 1, d[2], t[0] || 14, t[1] || 0);
+        if (col === 'appointments') {
+      const start = at_(item.date, /^\d{1,2}:\d{2}$/.test(String(item.time)) ? ('0' + item.time).slice(-5) : '14:00');
       const end = new Date(start.getTime() + (Number(item.duration) || 90) * 60000);
       const title = '💜 ' + (item.service || 'موعد') + ' - ' + (item.client || '');
       const desc = ['الحي: ' + (item.area || ''), 'الجوال: ' + (item.phone || ''), item.notes || ''].join('\n');
       if (ev) { ev.setTitle(title); ev.setTime(start, end); ev.setDescription(desc); ev.setLocation(item.area || ''); }
-      else { ev = cal.createEvent(title, start, end, { description: desc, location: item.area || '' }); ev.addPopupReminder(60); }
+      else { ev = cal.createEvent(title, start, end, { description: desc, location: item.area || '' }); }
+      apptReminders_(ev, start, item.date);
     } else {
-      const day = new Date(d[0], d[1] - 1, d[2]);
+      const day = at_(item.date);
       const title = '🗓 ' + (item.name || 'مناسبة');
       if (ev) { ev.setTitle(title); ev.setAllDayDate(day); ev.setDescription(item.note || ''); }
       else { ev = cal.createAllDayEvent(title, day, { description: item.note || '' }); ev.removeAllReminders(); ev.addPopupReminder(14 * 24 * 60 - 9 * 60); }
