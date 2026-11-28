@@ -846,7 +846,7 @@ async function shareFiles(files, text, title){
   if(text) copy(text).catch(()=>{});
   try{
     if(navigator.canShare && navigator.canShare({files})){
-      const data = text && navigator.canShare({files, text}) ? {files, text} : {files, title};
+      const data = text ? {files, text} : {files};
       await navigator.share(data); return true;
     }
   }catch(e){ if(e && e.name === "AbortError") return true; }
@@ -897,7 +897,7 @@ async function openSample(id){
       <label class="f">٢. لصاحبة الهدية (${esc(g.to||"")}${giftPhone(g.to)?" · "+esc(giftPhone(g.to)):""})</label>
       ${giftSendBtns("to")}
       ${(SAMPLE.upS||SAMPLE.upC)?`<button class="btn ghost block" onclick="swapGiftFiles()">🔁 الملفات معكوسة؟ بدّليهم</button>`:""}
-      <div class="meta" style="margin-top:8px">اضغطي «أرسلي ملف PDF» ← واتساب ← محادثتها. وبعدها «نسخ الرسالة» والصقيها.</div>`;
+      <div class="meta" style="margin-top:8px">اضغطي الزر الأخضر ← واتساب ← محادثتها، وتروح الرسالة تحت الملف. وإذا ما طلعت، «نسخ الرسالة» والصقيها.</div>`;
   }catch(e){ const b = $("#smpBox"); if(b) b.textContent = "ما قدرت أجهز العينة، تأكدي من النت وجربي مرة ثانية."; }
 }
 function giftMsgFor(who){ return who === "from" ? sampleMsg() : recipientMsg(SAMPLE.g); }
@@ -905,8 +905,8 @@ function giftSendBtns(who){
   const g = SAMPLE.g, ph = giftPhone(who === "from" ? g.from : g.to), up = who === "from" ? SAMPLE.upS : SAMPLE.upC;
   const what = who === "from" ? "العينة" : "القيفت كارد", fn = who === "from" ? "sendSample" : "sendCard";
   return `<div class="meta">📎 ${up ? "ملفك: " + esc(up.name) : "ملف " + what + " من القالب بالأسماء ورقم البطاقة"}</div>
-    <button class="btn wa block" onclick="${fn}(true)">📄 أرسلي ملف ${what} PDF</button>
-    <div class="card" style="padding:12px 14px;margin-top:8px"><div class="meta" style="margin-bottom:6px">الرسالة:</div>
+    <button class="btn wa block" onclick="${fn}()">📄 أرسلي ${what} PDF + الرسالة</button>
+    <div class="card" style="padding:12px 14px;margin-top:8px"><div class="meta" style="margin-bottom:6px">الرسالة (تنرسل مع الملف، وإذا ما طلعت انسخيها):</div>
       <p class="msgtext open" style="white-space:pre-wrap;max-height:none">${esc(giftMsgFor(who))}</p>
       <button class="btn sm block" onclick="copy(giftMsgFor('${who}')).then(()=>toast('انسخت ✓ الصقيها بالمحادثة'))">${I.copy} نسخ الرسالة</button></div>
     ${ph ? `<button class="btn ghost block" onclick="giftWa('${who}', true)">افتحي محادثتها برقمها (لو مو محفوظ)</button>` : ""}`;
@@ -954,8 +954,8 @@ function giftWa(who, noText){
   const text = noText ? "" : (who === "from" ? sampleMsg() : recipientMsg(g));
   window.open("https://wa.me/" + ph + (text ? "?text=" + encodeURIComponent(text) : ""), "_blank");
 }
-async function sendSample(fileOnly){ if(!SAMPLE) return; const ok = await shareFiles([SAMPLE.smpPdf || SAMPLE.smp], fileOnly ? "" : sampleMsg(), "عينة القيفت كارد"); toast(ok ? (fileOnly ? "انرسل الملف ✓ الحين انسخي الرسالة" : "انرسلت ✓") : "انحفظ الملف ✓"); }
-async function sendCard(fileOnly){ if(!SAMPLE) return; const ok = await shareFiles(SAMPLE.cardPdf ? [SAMPLE.cardPdf] : [SAMPLE.out, SAMPLE.ins], fileOnly ? "" : recipientMsg(SAMPLE.g), "قيفت كارد نوفمبر"); toast(ok ? (fileOnly ? "انرسل الملف ✓ الحين انسخي الرسالة" : "انرسلت ✓") : "انحفظ الملف ✓"); }
+async function sendSample(fileOnly){ if(!SAMPLE) return; const ok = await shareFiles([SAMPLE.smpPdf || SAMPLE.smp], fileOnly ? "" : sampleMsg(), "عينة القيفت كارد"); toast(ok ? "انرسلت ✓" : "انحفظ الملف ✓"); }
+async function sendCard(fileOnly){ if(!SAMPLE) return; const ok = await shareFiles(SAMPLE.cardPdf ? [SAMPLE.cardPdf] : [SAMPLE.out, SAMPLE.ins], fileOnly ? "" : recipientMsg(SAMPLE.g), "قيفت كارد نوفمبر"); toast(ok ? "انرسلت ✓" : "انحفظ الملف ✓"); }
 
 /* الخدمات */
 const SVC_CATS = [["nails","الأظافر"],["massage","المساج"],["targeted","المساج الموضعي"],["packages","الباقات"],["occasions","المناسبات"]];
