@@ -704,12 +704,19 @@ function formGift(id, preset){
     <div class="two">${F("g_sent","تاريخ الإرسال",g.sent||"","date")}${F("g_used","تاريخ الاستخدام",g.used||"","date")}</div>
     ${S("g_part","استخدمت جزء بس؟",g.part||"",[["","لا"],["مساج","استخدمت المساج (باقي المانيكير)"],["أظافر","استخدمت الأظافر (باقي المساج)"]])}
     <div class="meta" style="margin-top:6px">تنتهي بعد ٣ شهور من تاريخ الإرسال، تنحسب تلقائي.</div>
+    ${id?`<div class="meta" id="g_curFiles" style="margin-top:8px"></div>`:""}
     <label class="f" for="g_smpFile">📎 ملف العينة للي أهدت (اختياري)</label>
     <input class="inp" id="g_smpFile" type="file" accept="application/pdf,image/*">
     <label class="f" for="g_cardFile">📎 ملف القيفت كارد للمُهدى لها (اختياري)</label>
     <input class="inp" id="g_cardFile" type="file" accept="application/pdf,image/*">
     <div class="meta" style="margin-top:6px">إذا ما رفعتي ملف، التطبيق يسويه تلقائي من التصميم بالأسماء ورقم البطاقة. بعد الحفظ تطلع لك أزرار الإرسال على الواتس.</div>
     ${actions(`saveGift('${id||""}')`, id?`remove('gifts','${id}');closeSheet()`:"")}`);
+  if(id) showGiftFiles(id);
+}
+async function showGiftFiles(id){
+  const el = $("#g_curFiles"); if(!el) return;
+  const a = await giftFileGet(id + ":smp"), b = await giftFileGet(id + ":card");
+  el.innerHTML = (a || b) ? `الملفات الحالية: العينة ← ${a ? esc(a.name) : "تلقائي"} · القيفت كارد ← ${b ? esc(b.name) : "تلقائي"}. ارفعي ملف جديد بس إذا تبين تغيرينه.` : "";
 }
 function saveGiftClient(name, phone){
   name = String(name||"").trim(); phone = String(phone||"").trim(); if(!name) return;
@@ -867,7 +874,7 @@ async function makePdf(pages, name){
 async function openSample(id){
   let g = DB.gifts.find(x => x.id === id); if(!g) return;
   if(!g.no){ g = {...g, no: nextGiftNo()}; upsert("gifts", g); }
-  openSheet(`<h2>عينة القيفت كارد</h2><div class="meta">${esc(g.type||"كلاسيك")} · ${esc(g.no)} · من ${esc(g.from||"—")} إلى ${esc(g.to||"—")}</div>
+  openSheet(`<div class="row between"><h2>عينة القيفت كارد</h2><button class="btn sm" onclick="formGift('${g.id}')">${I.edit} تعديل</button></div><div class="meta">${esc(g.type||"كلاسيك")} · ${esc(g.no)} · من ${esc(g.from||"—")} إلى ${esc(g.to||"—")}</div>
     <div id="smpBox" class="empty" style="padding:30px">جاري تجهيز العينة…</div>`);
   try{
     const [smp, ins] = await Promise.all([cardSample(g), cardInside(g)]);
@@ -884,15 +891,28 @@ async function openSample(id){
     SAMPLE.upS = upS; SAMPLE.upC = upC;
     $("#smpBox").outerHTML = `<img src="${URL.createObjectURL(SAMPLE.smp)}" style="width:100%;border-radius:14px;border:1px solid var(--line);margin-top:10px" alt="العينة">
       <label class="f">١. للي أهدت (${esc(g.from||"")}${giftPhone(g.from)?" · "+esc(giftPhone(g.from)):""})</label>
-      ${SAMPLE.upS?`<div class="meta">📎 ينرسل ملفك: ${esc(SAMPLE.upS.name)}</div>`:""}
-      <button class="btn wa block" onclick="sendSample()">${I.wa} أرسلي العينة PDF + رسالتها</button>
-      ${giftPhone(g.from)?`<button class="btn ghost block" onclick="giftWa('from')">أو افتحي محادثتها (الرسالة بس)</button>`:""}
+      ${giftSendBtns("from")}
       <label class="f">٢. لصاحبة الهدية (${esc(g.to||"")}${giftPhone(g.to)?" · "+esc(giftPhone(g.to)):""})</label>
-      ${SAMPLE.upC?`<div class="meta">📎 ينرسل ملفك: ${esc(SAMPLE.upC.name)}</div>`:""}
-      <button class="btn wa block" onclick="sendCard()">${I.wa} أرسلي القيفت كارد PDF + الرسالة</button>
-      ${giftPhone(g.to)?`<button class="btn ghost block" onclick="giftWa('to')">أو افتحي محادثتها (الرسالة بس)</button>`:""}
-      <div class="meta" style="margin-top:8px">اضغطي الزر ← واتساب ← اختاري محادثتها، ويروح الملف والرسالة مع بعض. إذا ما طلعت الرسالة، تراها منسوخة: الصقيها.</div>`;
+      ${giftSendBtns("to")}
+      ${(SAMPLE.upS||SAMPLE.upC)?`<button class="btn ghost block" onclick="swapGiftFiles()">🔁 الملفات معكوسة؟ بدّليهم</button>`:""}
+      <div class="meta" style="margin-top:8px">الخطوة ١ تفتح محادثتها برقمها (حتى لو مو محفوظ) والرسالة مكتوبة، أرسليها. بعدها الخطوة ٢: اختاري واتساب، وبتلقين محادثتها أول وحدة فوق.</div>`;
   }catch(e){ const b = $("#smpBox"); if(b) b.textContent = "ما قدرت أجهز العينة، تأكدي من النت وجربي مرة ثانية."; }
+}
+function giftSendBtns(who){
+  const g = SAMPLE.g, ph = giftPhone(who === "from" ? g.from : g.to), up = who === "from" ? SAMPLE.upS : SAMPLE.upC;
+  const what = who === "from" ? "العينة" : "القيفت كارد", fn = who === "from" ? "sendSample" : "sendCard";
+  const fileNote = `<div class="meta">📎 ${up ? "ملفك: " + esc(up.name) : "ملف " + what + " يتسوى تلقائي"}</div>`;
+  if(!ph) return fileNote + `<button class="btn wa block" onclick="${fn}()">${I.wa} أرسلي ${what} PDF + الرسالة</button><div class="meta">ضيفي رقمها بالتعديل عشان يفتح محادثتها على طول.</div>`;
+  return fileNote + `<button class="btn wa block" onclick="giftWa('${who}')">${I.wa} ١. افتحي محادثتها والرسالة جاهزة</button>
+    <button class="btn soft block" onclick="${fn}(true)">📎 ٢. أرسلي ملف ${what}</button>`;
+}
+async function swapGiftFiles(){
+  if(!SAMPLE) return; const id = SAMPLE.g.id, s0 = SAMPLE.upS, c0 = SAMPLE.upC;
+  try{ const db = await giftIdb(); const t = db.transaction("f", "readwrite"); const st = t.objectStore("f"); st.delete(id + ":smp"); st.delete(id + ":card"); await new Promise(ok => { t.oncomplete = ok; t.onerror = ok; }); }catch(e){}
+  delete GIFT_FILES[id + ":smp"]; delete GIFT_FILES[id + ":card"];
+  if(c0) await giftFilePut(id + ":smp", c0);
+  if(s0) await giftFilePut(id + ":card", s0);
+  toast("تبدّلوا ✓"); openSample(id);
 }
 function giftPhone(name){ const c = DB.clients.find(x => x.name === String(name||"").trim()); return c && c.phone ? String(c.phone) : ""; }
 function giftWa(who){
@@ -902,8 +922,8 @@ function giftWa(who){
   const text = who === "from" ? sampleMsg() : recipientMsg(g);
   window.open("https://wa.me/" + ph + "?text=" + encodeURIComponent(text), "_blank");
 }
-async function sendSample(){ if(!SAMPLE) return; const ok = await shareFiles([SAMPLE.smpPdf || SAMPLE.smp], sampleMsg(), "عينة القيفت كارد"); toast(ok ? "انرسلت ✓ (والرسالة منسوخة احتياط)" : "انحفظ الملف ✓"); }
-async function sendCard(){ if(!SAMPLE) return; const ok = await shareFiles(SAMPLE.cardPdf ? [SAMPLE.cardPdf] : [SAMPLE.out, SAMPLE.ins], recipientMsg(SAMPLE.g), "قيفت كارد نوفمبر"); toast(ok ? "انرسلت ✓ (والرسالة منسوخة احتياط)" : "انحفظ الملف ✓"); }
+async function sendSample(fileOnly){ if(!SAMPLE) return; const ok = await shareFiles([SAMPLE.smpPdf || SAMPLE.smp], fileOnly ? "" : sampleMsg(), "عينة القيفت كارد"); toast(ok ? "انرسلت ✓ (والرسالة منسوخة احتياط)" : "انحفظ الملف ✓"); }
+async function sendCard(fileOnly){ if(!SAMPLE) return; const ok = await shareFiles(SAMPLE.cardPdf ? [SAMPLE.cardPdf] : [SAMPLE.out, SAMPLE.ins], fileOnly ? "" : recipientMsg(SAMPLE.g), "قيفت كارد نوفمبر"); toast(ok ? "انرسلت ✓ (والرسالة منسوخة احتياط)" : "انحفظ الملف ✓"); }
 
 /* الخدمات */
 const SVC_CATS = [["nails","الأظافر"],["massage","المساج"],["targeted","المساج الموضعي"],["packages","الباقات"],["occasions","المناسبات"]];
@@ -941,7 +961,8 @@ function vMessages(){
     if(gl.length) h += `<div class="section-title"><h2>آخر البطاقات</h2><span class="meta">${AR(gl.length)}</span></div>`;
     h += gl.map(g => `<div class="card" style="padding:12px 14px"><div class="row between"><div class="grow"><b>${esc(g.to||"")}</b> <span class="meta">من ${esc(g.from||"—")}</span>
         <div class="meta"><bdi>${esc(g.no||"")}</bdi> · ${esc(g.service||"")}</div></div>
-        <button class="btn sm wa" onclick="openSample('${g.id}')">${I.wa} إرسال</button></div></div>`).join("");
+        <div class="row" style="gap:6px"><button class="iconbtn" onclick="formGift('${g.id}')" aria-label="تعديل">${I.edit}</button>
+        <button class="btn sm wa" onclick="openSample('${g.id}')">${I.wa} إرسال</button></div></div></div>`).join("");
     return h;
   }
   if(cat === "gift") h += fileCard("gift-cards.pdf", "November-Gift-Cards.pdf", "ملف القيفت كارد PDF", "ترسلينه مع رسالة طلب بيانات القيفت كارد");
