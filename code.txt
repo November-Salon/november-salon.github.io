@@ -342,12 +342,15 @@ function wantedEvent_(col, it) {
       desc: ['الخدمة: ' + (it.service || ''), 'الواتس: ' + (it.phone || ''), it.notes || ''].join('\n'), remind: [240, 900] };
   }
   if (col === 'gifts') {
-    if (it.used && !it.part) return null;
     const exp = /^\d{4}-\d{2}-\d{2}$/.test(it.expires) ? it.expires : addMonths_(it.sent, 3);
-    if (!exp || exp < Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd')) return null;
-    return { date: exp, title: '🎁 تنتهي قيفت كارد: ' + (it.to || '') + (it.from ? ' (من ' + it.from + ')' : ''),
-      desc: ['الخدمة: ' + (it.service || ''), it.no ? 'رقم البطاقة: ' + it.no : '', it.part ? 'استخدمت: ' + it.part : ''].join('\n'),
-      remind: [14 * 24 * 60 - 9 * 60, 3 * 24 * 60 - 9 * 60] };
+    if (!exp) return null;
+    const used = it.used && !it.part;
+    const expired = !used && exp < Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
+    const state = used ? 'مستخدمة ✓' : expired ? 'منتهية ✕' : it.part ? 'صالحة (باقي جزء)' : 'صالحة';
+    return { date: exp, title: '🎁 قيفت كارد ' + state + ': ' + (it.to || '') + (it.no ? ' ' + it.no : '') + (it.from ? ' (من ' + it.from + ')' : ''),
+      desc: ['الحالة: ' + state, it.no ? 'رقم البطاقة: ' + it.no : '', 'من: ' + (it.from || '') + ' ← إلى: ' + (it.to || ''), 'الخدمة: ' + (it.service || ''),
+        'أُرسلت: ' + (it.sent || ''), it.used ? 'تاريخ الاستخدام: ' + it.used : '', it.part ? 'استخدمت: ' + it.part : '', 'تنتهي: ' + exp].filter(String).join('\n'),
+      remind: used || expired ? [] : [14 * 24 * 60 - 9 * 60, 3 * 24 * 60 - 9 * 60] };
   }
   return null;
 }
