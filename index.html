@@ -493,7 +493,7 @@ function vToday(){
     }).join("");
   }
   const gSoon = DB.gifts.filter(g => giftState(g) === "soon");
-  if(gSoon.length) h += `<div class="card clickable beige" onclick="tab='messages';store.set('nov_tab',tab);sub.messages='send';sub.gifts='soon';store.set('nov_sub2',sub);drawTabs();render();window.scrollTo(0,0)">
+  if(gSoon.length) h += `<div class="card clickable beige" onclick="tab='clients';store.set('nov_tab',tab);sub.clients='gifts';sub.gifts='soon';store.set('nov_sub2',sub);drawTabs();render();window.scrollTo(0,0)">
     <div class="row between"><b>🎁 قيفت كارد قربت تنتهي</b><span class="tag gold">${AR(gSoon.length)}</span></div><div class="meta">صلاحيتها أقل من أسبوعين، ذكّري صاحباتها</div></div>`;
   return h;
 }
@@ -602,19 +602,10 @@ function drawClientList(){
   $("#clist").innerHTML = clientList(list, new Date().getMonth()+1);
 }
 function vGiftPeople(){
-  const people = {};
-  DB.gifts.forEach(g => {
-    [["to", g.to], ["from", g._src === "november" ? "" : g.from]].forEach(([r, n]) => { n = String(n||"").trim(); if(!n || n === "نوفمبر") return;
-      const p = people[n] = people[n] || {name:n, to:0, from:0, valid:0}; p[r]++; if(r === "to" && ["valid","soon"].includes(giftState(g))) p.valid++; });
-  });
-  const q = clientQuery.trim();
-  let list = Object.values(people).filter(p => !q || p.name.includes(q) || (giftPhone(p.name)||"").includes(q)).sort((a,b) => b.valid - a.valid || a.name.localeCompare(b.name, "ar"));
-  let h = head("العميلات", AR(Object.keys(people).length) + " عميلة بالقيفت كارد");
+  let h = head("العميلات", AR(DB.gifts.length) + " قيفت كارد");
   h += seg("clients", [["list","📅 مواعيد عامة"],["gifts","🎁 قيفت كارد"]]);
-  h += `<input id="q" class="inp search" placeholder="ابحثي بالاسم أو الرقم" value="${esc(clientQuery)}" onchange="clientQuery=this.value;render()">`;
-  h += list.map(p => `<div class="card clickable" onclick="openGiftPerson(${esc(JSON.stringify(p.name))})"><div class="row between"><div class="grow"><h3>${esc(p.name)}</h3>
-      <div class="meta">${giftPhone(p.name)?"<bdi>"+esc(giftPhone(p.name))+"</bdi> · ":""}${p.to?"مهداة لها "+AR(p.to):""}${p.to&&p.from?" · ":""}${p.from?"أهدت "+AR(p.from):""}</div></div>
-      ${p.valid?`<span class="tag">${AR(p.valid)} صالحة</span>`:""}</div></div>`).join("") || `<div class="empty">ما فيه قيفت كارد للحين.</div>`;
+  h += `<input id="q" class="inp search" placeholder="ابحثي بالاسم أو رقم البطاقة" value="${esc(clientQuery)}" onchange="clientQuery=this.value;render()">`;
+  h += vGiftsBody(clientQuery.trim());
   return h;
 }
 function openGiftPerson(name){
@@ -691,10 +682,11 @@ function giftState(g){
   return "valid";
 }
 const giftLeft = g => g.part ? "باقي " + (String(g.part).includes("مساج") ? "المانيكير" : "المساج") : "";
-function vGiftsBody(){
+function vGiftsBody(q){
   const f = sub.gifts;
   const cnt = k => DB.gifts.filter(g => k === "valid" ? ["valid","soon"].includes(giftState(g)) : giftState(g) === k).length;
   let list = DB.gifts.filter(g => f === "valid" ? ["valid","soon"].includes(giftState(g)) : giftState(g) === f);
+  if(q) list = list.filter(g => [g.to, g.from, g.no, giftPhone(g.to), giftPhone(g.from)].join(" ").includes(q));
   list.sort((a,b) => f === "valid" || f === "soon" ? String(giftExp(a)).localeCompare(String(giftExp(b))) : String(b.sent).localeCompare(String(a.sent)));
   let h = seg("gifts", [["valid","صالحة " + AR(cnt("valid"))],["soon","قربت تنتهي " + AR(cnt("soon"))],["used","مستخدمة " + AR(cnt("used"))],["expired","منتهية " + AR(cnt("expired"))]]);
   h += list.map(giftCard).join("") || `<div class="empty">${DB.gifts.length ? "ما فيه قيفت كارد بهالحالة." : apiUrl() ? "ما فيه قيفت كارد للحين." : "التطبيق مو مربوط بقوقل شيت، فما تطلع القيفت كاردات اللي عندكم."}</div>`;
@@ -1056,8 +1048,9 @@ function vMessages(){
   if(cat === "send"){
     h += `<div class="btns" style="margin-bottom:10px"><button class="btn wa" onclick="formGift(null,{_src:'client'})">+ مهداة من عميلة</button>
       <button class="btn soft" onclick="formGift(null,{_src:'november'})">+ هدية من نوفمبر</button></div>
-      <button class="btn ghost block" style="margin-bottom:10px" onclick="formAppt(null,null,{date:''})">📅 + موعد جديد لصاحبة قيفت كارد</button>`;
-    h += vGiftsBody();
+      <button class="btn ghost block" style="margin-bottom:10px" onclick="formAppt(null,null,{date:''})">📅 + موعد جديد لصاحبة قيفت كارد</button>
+      <div class="card beige"><p class="meta" style="margin:0">بعد الحفظ تطلع لك العينة والقيفت كارد مع رسائلها للإرسال.<br>كل البطاقات وحالتها (صالحة، مستخدمة، الباقي) تلقينها في <b>العميلات ← 🎁 قيفت كارد</b>.</p>
+      <button class="btn sm soft" style="margin-top:8px" onclick="tab='clients';store.set('nov_tab',tab);sub.clients='gifts';store.set('nov_sub2',sub);drawTabs();render();window.scrollTo(0,0)">افتحي قائمة البطاقات</button></div>`;
     return h;
   }
   if(cat === "gift") h += fileCard("gift-cards.pdf", "November-Gift-Cards.pdf", "ملف القيفت كارد PDF", "ترسلينه مع رسالة طلب بيانات القيفت كارد");
