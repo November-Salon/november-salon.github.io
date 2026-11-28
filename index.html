@@ -604,6 +604,8 @@ function drawClientList(){
 function vGiftPeople(){
   let h = head("العميلات", AR(DB.gifts.length) + " قيفت كارد");
   h += seg("clients", [["list","📅 مواعيد عامة"],["gifts","🎁 قيفت كارد"]]);
+  h += `<div class="btns" style="margin-bottom:10px"><button class="btn wa" onclick="formGift(null,{_src:'client'})">+ مهداة من عميلة</button>
+      <button class="btn soft" onclick="formGift(null,{_src:'november'})">+ هدية من نوفمبر</button></div>`;
   h += `<input id="q" class="inp search" placeholder="ابحثي بالاسم أو رقم البطاقة" value="${esc(clientQuery)}" onchange="clientQuery=this.value;render()">`;
   h += vGiftsBody(clientQuery.trim());
   return h;
@@ -667,7 +669,8 @@ async function shareFile(url, name, title){
 }
 function fileCard(url, name, title, note){
   return `<div class="card beige"><h3 style="font-size:18px">📄 ${title}</h3><div class="meta">${note}</div>
-    <div class="btns"><button class="btn sm wa" onclick="shareFile('${url}','${name}','${title}')">${I.wa} أرسليه</button><a class="btn sm ghost" href="${url}" target="_blank">افتحيه</a></div></div>`;
+    <div class="btns"><a class="btn sm wa" href="${waLink("", title.replace(" PDF","") + " 💜\n" + new URL(url, location.href.split("#")[0].split("?")[0]).href)}" target="_blank">${I.wa} أرسلي الرابط</a>
+    <button class="btn sm soft" onclick="shareFile('${url}','${name}','${title}')">📄 أرسلي الملف</button><a class="btn sm ghost" href="${url}" target="_blank">افتحيه</a></div></div>`;
 }
 
 /* القيفت كارد */
@@ -1041,18 +1044,12 @@ function vServices(){
 
 /* الرسائل */
 function vMessages(){
+  if(sub.messages === "send") sub.messages = "wa";
   const cat = sub.messages;
   const list = DB.messages.filter(m => m.cat === cat).sort(byOrder);
   let h = head("الرسائل الجاهزة", "اضغطي «نسخ» أو «واتساب»");
-  h += seg("messages", [["wa","ردود الواتس"],["after","بعد الموعد"],["send","🎁 القيفت كارد"],["gift","رسائل القيفت"],["inf","المشاهير"]]);
-  if(cat === "send"){
-    h += `<div class="btns" style="margin-bottom:10px"><button class="btn wa" onclick="formGift(null,{_src:'client'})">+ مهداة من عميلة</button>
-      <button class="btn soft" onclick="formGift(null,{_src:'november'})">+ هدية من نوفمبر</button></div>
-      <button class="btn ghost block" style="margin-bottom:10px" onclick="formAppt(null,null,{date:''})">📅 + موعد جديد لصاحبة قيفت كارد</button>
-      <div class="card beige"><p class="meta" style="margin:0">بعد الحفظ تطلع لك العينة والقيفت كارد مع رسائلها للإرسال.<br>كل البطاقات وحالتها (صالحة، مستخدمة، الباقي) تلقينها في <b>العميلات ← 🎁 قيفت كارد</b>.</p>
-      <button class="btn sm soft" style="margin-top:8px" onclick="tab='clients';store.set('nov_tab',tab);sub.clients='gifts';store.set('nov_sub2',sub);drawTabs();render();window.scrollTo(0,0)">افتحي قائمة البطاقات</button></div>`;
-    return h;
-  }
+  h += seg("messages", [["wa","ردود الواتس"],["after","بعد الموعد"],["gift","رسائل القيفت"],["inf","المشاهير"]]);
+  h += `<button class="btn soft block" style="margin-bottom:10px" onclick="formAppt(null,null,{date:''})">📅 + موعد جديد</button>`;
   if(cat === "gift") h += fileCard("gift-cards.pdf", "November-Gift-Cards.pdf", "ملف القيفت كارد PDF", "ترسلينه مع رسالة طلب بيانات القيفت كارد");
   h += list.map(m => `<div class="card"><div class="row between"><h3 class="grow">${esc(m.title)}</h3>
       <button class="iconbtn" onclick="formMessage(DB.messages.find(x=>x.id==='${m.id}'))" aria-label="تعديل">${I.edit}</button></div>
