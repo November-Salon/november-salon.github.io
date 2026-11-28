@@ -1008,6 +1008,7 @@ function formSettings(){
 }
 
 /* ---------- تشغيل ---------- */
+(function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u)){ store.set("nov_api", u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
 setInterval(() => { if(document.visibilityState === "visible" && !sheetOpen) pull(); }, 30000);
 document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible") pull(); });
