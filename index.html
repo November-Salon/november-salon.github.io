@@ -340,9 +340,14 @@ async function pull(){
 function setSync(s){
   syncState = s; const el = $("#sync");
   el.className = "sync" + (s === "off" ? " off" : "");
-  el.textContent = s === "ok" ? "✓ متزامن مع قوقل شيت"
-    : s === "off" ? "ما فيه اتصال، التعديلات محفوظة وبتنرسل لما يرجع النت"
-    : "نسخة تجربة: البيانات محفوظة على هذا الجوال بس";
+  el.onclick = null; el.style.cssText = "";
+  if(s === "ok") el.textContent = "✓ متزامن مع قوقل شيت";
+  else if(s === "off") el.textContent = "ما فيه اتصال، التعديلات محفوظة وبتنرسل لما يرجع النت";
+  else {
+    el.innerHTML = "⚠️ التطبيق مو مربوط بقوقل شيت، فما تطلع بياناتكم.<br><b>اضغطي هنا وحطي رابط الربط</b>";
+    el.style.cssText = "background:#FBEFE3;border:1px solid #E5C9A8;color:#7A4B22;border-radius:14px;padding:10px 14px;margin:8px 16px;cursor:pointer;line-height:1.7";
+    el.onclick = () => formSettings();
+  }
 }
 
 /* ---------- أدوات ---------- */
