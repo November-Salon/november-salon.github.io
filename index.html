@@ -272,7 +272,7 @@ occasions: [
  ["2027-11-26","الجمعة البيضاء","عروض نوفمبر"]
 ].map(([date,name,note],i)=>({id:"occ-"+i,date,name,note})),
 
-appointments:[], clients:[], content:[], ideas:[], influencers:[]
+appointments:[], clients:[], content:[], ideas:[], influencers:[], gifts:[]
 };
 
 /* ---------- المخزن والمزامنة ---------- */
@@ -389,7 +389,8 @@ const TABS = [
  ["influencers","المشاهير",'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 3.5l2.5 5.2 5.7.8-4.1 4 1 5.6-5.1-2.7-5.1 2.7 1-5.6-4.1-4 5.7-.8z"/></svg>']
 ];
 let tab = store.get("nov_tab", "today");
-const sub = store.get("nov_sub2", {today:"cal", services:"nails", messages:"wa", content:"ig", influencers:"all"});
+const sub = Object.assign({today:"cal", clients:"list", gifts:"valid", services:"nails", messages:"wa", content:"ig", influencers:"all"}, store.get("nov_sub2", {}));
+if(!["all","wait","booked","done","posted"].includes(sub.influencers)) sub.influencers = "all";
 let sheetOpen = false, clientQuery = "";
 function drawTabs(){
   $("#tabs").innerHTML = TABS.map(([k,l,svg]) => `<button data-tab="${k}" class="${tab===k?"on":""}">${svg}<span>${l}</span></button>`).join("");
@@ -413,7 +414,7 @@ function render(){
 }
 function fabAction(){
   if(tab==="today") return sub.today==="tasks" ? ()=>formTask() : ()=>formAppt(null, null, {date: selDay});
-  if(tab==="clients") return ()=>formClient();
+  if(tab==="clients") return sub.clients==="gifts" ? ()=>formGift() : ()=>formClient();
   if(tab==="services") return ()=>formService({cat:sub.services});
   if(tab==="messages") return ()=>formMessage({cat:sub.messages});
   if(tab==="content") return sub.content==="ideas" ? ()=>formIdea() : sub.content==="occ" ? ()=>formOcc() : ()=>formPost({platform:sub.content});
@@ -470,8 +471,12 @@ function vToday(){
         <div class="row between"><div><b>${esc(a.client)}</b> <span class="meta">${shortDate(a.date)}</span></div><span class="tag warn">ناقص ${miss}</span></div></div>`;
     }).join("");
   }
+  const gSoon = DB.gifts.filter(g => giftState(g) === "soon");
+  if(gSoon.length) h += `<div class="card clickable beige" onclick="tab='clients';store.set('nov_tab',tab);sub.clients='gifts';sub.gifts='soon';store.set('nov_sub2',sub);drawTabs();render();window.scrollTo(0,0)">
+    <div class="row between"><b>🎁 قيفت كارد قربت تنتهي</b><span class="tag gold">${AR(gSoon.length)}</span></div><div class="meta">صلاحيتها أقل من أسبوعين، ذكّري صاحباتها</div></div>`;
   return h;
 }
+function addMonths(s, n){ const d = parseD(s); if(!d) return ""; const day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + n); d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth()+1, 0).getDate())); return ymd(d); }
 function addDays(s, n){ const d = parseD(s); d.setDate(d.getDate() + n); return ymd(d); }
 function calendarGrid(){
   const [y, m] = calMonth.split("-").map(Number);
@@ -560,7 +565,9 @@ function vClients(){
   let list = DB.clients.slice().sort((a,b) => String(a.name).localeCompare(String(b.name), "ar"));
   if(q) list = list.filter(c => [c.name,c.phone,c.area,c.notes].join(" ").includes(q));
   const m = new Date().getMonth()+1;
+  if(sub.clients === "gifts") return vGifts();
   let h = head("العميلات", AR(DB.clients.length) + " عميلة");
+  h += seg("clients", [["list","العميلات"],["gifts","القيفت كارد 🎁"]]);
   h += `<input id="q" class="inp search" placeholder="ابحثي بالاسم أو الرقم أو الحي" value="${esc(clientQuery)}" oninput="clientQuery=this.value;drawClientList()">`;
   h += `<div id="clist">${clientList(list, m)}</div>`;
   return h;
@@ -618,6 +625,72 @@ async function shareFile(url, name, title){
 function fileCard(url, name, title, note){
   return `<div class="card beige"><h3 style="font-size:18px">📄 ${title}</h3><div class="meta">${note}</div>
     <div class="btns"><button class="btn sm wa" onclick="shareFile('${url}','${name}','${title}')">${I.wa} أرسليه</button><a class="btn sm ghost" href="${url}" target="_blank">افتحيه</a></div></div>`;
+}
+
+/* القيفت كارد */
+const GIFT_TYPES = ["كلاسيك","عروسة","يوم الأم","عيد","خطوبة","بيرثداي","تخرج","صداقة","فلنتاين","رجوع من سفر","شفاء مريض","ترقية","وظيفة","بيت جديد","مولودة بنت","مولود ولد","سيارة جديدة","حج","عمرة","إعلان"];
+const GIFT_SVCS = ["مساج ريلاكس (٦٠ د) / مانيكير","مساج ريلاكس (٦٠ د)","مانيكير","مانيكير سبا","مانيكير سبا + باديكير سبا","باقة البيرثداي"];
+const giftExp = g => g.expires || addMonths(g.sent, 3);
+function giftState(g){
+  if(g.used && !g.part) return "used";
+  const n = daysUntil(giftExp(g));
+  if(giftExp(g) && n < 0) return "expired";
+  if(giftExp(g) && n <= 14) return "soon";
+  return "valid";
+}
+const giftLeft = g => g.part ? "باقي " + (String(g.part).includes("مساج") ? "المانيكير" : "المساج") : "";
+function vGifts(){
+  const f = sub.gifts;
+  const cnt = k => DB.gifts.filter(g => k === "valid" ? ["valid","soon"].includes(giftState(g)) : giftState(g) === k).length;
+  let list = DB.gifts.filter(g => f === "valid" ? ["valid","soon"].includes(giftState(g)) : giftState(g) === f);
+  list.sort((a,b) => f === "valid" || f === "soon" ? String(giftExp(a)).localeCompare(String(giftExp(b))) : String(b.sent).localeCompare(String(a.sent)));
+  let h = head("العميلات", AR(DB.gifts.length) + " قيفت كارد");
+  h += seg("clients", [["list","العميلات"],["gifts","القيفت كارد 🎁"]]);
+  h += seg("gifts", [["valid","صالحة " + AR(cnt("valid"))],["soon","قربت تنتهي " + AR(cnt("soon"))],["used","مستخدمة " + AR(cnt("used"))],["expired","منتهية " + AR(cnt("expired"))]]);
+  h += list.map(giftCard).join("") || `<div class="empty">${DB.gifts.length ? "ما فيه قيفت كارد بهالحالة." : "اضغطي + وأضيفي أول قيفت كارد.<br>(بعد ربط قوقل شيت تطلع لك كل القيفت كاردات اللي عندكم)"}</div>`;
+  return h;
+}
+function giftCard(g){
+  const st = giftState(g), exp = giftExp(g), n = daysUntil(exp);
+  const tag = st === "used" ? `<span class="tag ok">مستخدمة ✓</span>` : st === "expired" ? `<span class="tag warn">منتهية</span>`
+    : st === "soon" ? `<span class="tag gold">تنتهي بعد ${AR(n)} يوم</span>` : `<span class="tag">صالحة</span>`;
+  const canUse = st === "valid" || st === "soon";
+  const two = String(g.service||"").includes("/") && !g.part;
+  return `<div class="card"><div class="clickable" onclick="formGift('${g.id}')"><div class="row between"><div class="grow">
+      <h3>${esc(g.to||"—")}</h3><div class="meta">من: ${esc(g.from||"—")} · ${esc(g.type||"")}${g.no?` · <bdi>${esc(g.no)}</bdi>`:""}</div>
+      <div class="meta">${esc(g.service||"")}${g.part?` · <b>${giftLeft(g)}</b>`:""}</div>
+      <div class="meta">أُرسلت ${shortDate(g.sent)||"—"}${exp?` · تنتهي ${shortDate(exp)}`:""}${g.used?` · استُخدمت ${shortDate(g.used)}`:""}</div></div>
+      <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">${tag}<span class="tag violet">${g._src==="client"?"طلب عميلة":"من نوفمبر"}</span></div></div></div>
+    ${canUse?`<div class="btns"><button class="btn sm" onclick="useGift('${g.id}','')">${CHECK} استخدمتها${g.part?" كلها":""}</button>
+      ${two?`<button class="btn sm soft" onclick="useGift('${g.id}','مساج')">المساج بس</button><button class="btn sm soft" onclick="useGift('${g.id}','أظافر')">الأظافر بس</button>`:""}</div>`:""}
+  </div>`;
+}
+function useGift(id, part){
+  const g = DB.gifts.find(x => x.id === id); if(!g) return;
+  upsert("gifts", {...g, used: g.used || today(), part, status: part ? "صالحة وباقي " + (part.includes("مساج") ? "مانيكير" : "مساج") : "مستخدمة"});
+  toast(part ? "انحفظ ✓ " + giftLeft({part}) : "استُخدمت ✓ 💜");
+}
+function formGift(id){
+  const g = DB.gifts.find(x => x.id === id) || {_src:"november", type:"كلاسيك", sent: today()};
+  openSheet(`<h2>${id?"تعديل القيفت كارد":"قيفت كارد جديد"}</h2>
+    ${g.no?`<div class="meta">رقم البطاقة: <bdi>${esc(g.no)}</bdi></div>`:""}
+    ${S("g_src","نوعها",g._src||"november",[["november","هدية من نوفمبر"],["client","طلب عميلة (تهدي أحد)"]])}
+    ${S("g_type","نوع البطاقة",g.type||"كلاسيك",GIFT_TYPES.map(t => [t,t]))}
+    <div class="two">${F("g_from","من",g.from||"")}${F("g_to","إلى",g.to||"")}</div>
+    <label class="f" for="g_service">الخدمة</label><input class="inp" id="g_service" list="giftSvc" value="${esc(g.service||"")}">
+    <datalist id="giftSvc">${GIFT_SVCS.map(x => `<option value="${esc(x)}">`).join("")}</datalist>
+    <div class="two">${F("g_sent","تاريخ الإرسال",g.sent||"","date")}${F("g_used","تاريخ الاستخدام",g.used||"","date")}</div>
+    ${S("g_part","استخدمت جزء بس؟",g.part||"",[["","لا"],["مساج","استخدمت المساج (باقي المانيكير)"],["أظافر","استخدمت الأظافر (باقي المساج)"]])}
+    <div class="meta" style="margin-top:6px">تنتهي بعد ٣ شهور من تاريخ الإرسال، تنحسب تلقائي.</div>
+    ${actions(`saveGift('${id||""}')`, id?`remove('gifts','${id}');closeSheet()`:"")}`);
+}
+function saveGift(id){
+  const to = val("g_to"); if(!to){ toast("اكتبي اسم المستلمة"); return; }
+  if(!val("g_sent")){ toast("اختاري تاريخ الإرسال"); return; }
+  const old = DB.gifts.find(x => x.id === id) || {};
+  const n = {...old, id: id || uid(), _src: val("g_src"), type: val("g_type"), from: val("g_from"), to, service: val("g_service"), sent: val("g_sent"), used: val("g_used"), part: val("g_part")};
+  if(n.sent !== old.sent) n.expires = "";
+  upsert("gifts", n); closeSheet(); toast("انحفظ ✓");
 }
 
 /* الخدمات */
@@ -711,34 +784,46 @@ function occCard(o){
 }
 
 /* المشاهير */
-const INF_ST = [["contacted","تواصلنا"],["agreed","وافقت"],["visited","زارت"],["posted","نشرت ✓"]];
+const INF_ST = [["wait","بانتظار موعد","وافقت - بانتظار تحديد موعد"],["booked","موعد محدد","موعد محدد"],["done","بانتظار النشر","تمت الخدمة - بانتظار النشر"],["posted","نشرت ✓","تم النشر"]];
+function infStatus(x){
+  if(x.posted === "نعم") return "posted";
+  if(!x.date) return "wait";
+  return x.date <= today() ? "done" : "booked";
+}
 function vInfluencers(){
   const f = sub.influencers;
-  let list = DB.influencers.slice().reverse();
-  const counts = Object.fromEntries(INF_ST.map(([v]) => [v, DB.influencers.filter(x => x.status === v).length]));
-  if(f !== "all") list = list.filter(x => f === "declined" ? x.status === "declined" : x.status === f);
-  let h = head("المشاهير", AR(DB.influencers.length) + " مشهورة");
-  h += seg("influencers", [["all","الكل"], ...INF_ST.map(([v,l]) => [v, l + " " + AR(counts[v])]), ["declined","اعتذرت"]]);
+  const all = DB.influencers.slice().sort((a,b) => String(b.code).localeCompare(String(a.code), "en", {numeric:true}));
+  const counts = Object.fromEntries(INF_ST.map(([v]) => [v, all.filter(x => infStatus(x) === v).length]));
+  const list = f === "all" ? all : all.filter(x => infStatus(x) === f);
+  let h = head("المشاهير", AR(all.length) + " مشهورة");
+  h += seg("influencers", [["all","الكل"], ...INF_ST.map(([v,l]) => [v, l + " " + AR(counts[v])])]);
   h += list.map(x => {
-    const i = INF_ST.findIndex(s => s[0] === x.status);
-    const outreach = (DB.messages.find(m => m.title === "رسالة التواصل مع المشهورة") || {}).text || "";
-    const after = (DB.messages.find(m => m.title === "بعد موافقة المشهورة") || {}).text || "";
+    const st = infStatus(x), i = INF_ST.findIndex(s => s[0] === st);
+    const after = afterText();
+    const tt = String(x.tiktok||"").trim(), ttUrl = tt ? "https://www.tiktok.com/" + (tt[0]==="@" ? tt : "@" + tt) : "";
     return `<div class="card"><div class="row between"><div class="grow clickable" onclick="formInf('${x.id}')">
-      <h3>${esc(x.name)}</h3><div class="meta">${x.handle?esc(x.handle):""}${x.platform?" · "+esc(x.platform):""}${x.followers?" · "+esc(x.followers)+" متابع":""}</div>
-      <div class="meta">${x.service?esc(x.service):""}${x.area?" · "+esc(x.area):""}${x.visitDate?" · الزيارة "+shortDate(x.visitDate):""}</div>
-      ${x.notes?`<p class="meta">${esc(x.notes)}</p>`:""}</div>${x.status==="declined"?`<span class="tag warn">اعتذرت</span>`:""}</div>
-      <div class="statusbar">${INF_ST.map(([v,l],j) => `<button class="${x.status===v?"on":j<i?"past":""}" onclick="setInf('${x.id}','${v}')">${l}</button>`).join("")}</div>
+      <h3>${esc(x.name)}</h3><div class="meta"><bdi>${esc(tt)}</bdi>${x.via?" · "+esc(x.via):""}</div>
+      <div class="meta">${esc(x.service||"")}${x.date?" · الموعد "+shortDate(x.date):""}${x.postDate?" · نشرت "+shortDate(x.postDate):""}</div>
+      ${x.replied?`<div class="meta">💬 ${esc(x.replied)}</div>`:""}
+      ${x.notes?`<p class="meta">${esc(x.notes)}</p>`:""}</div>${x.code?`<span class="tag">${esc(x.code)}</span>`:""}</div>
+      <div class="statusbar">${INF_ST.map(([v,l],j) => `<button class="${st===v?"on":j<i?"past":""}" onclick="infStep('${x.id}','${v}')">${l}</button>`).join("")}</div>
       <div class="btns">
-        ${x.phone?`<a class="btn sm wa" href="${waLink(x.phone, i<1 ? outreach.replace("[الاسم]", x.name) : after)}" target="_blank">${I.wa} ${i<1?"رسالة التواصل":"رسالة بعد الموافقة"}</a>`:
-          `<button class="btn sm" onclick="copy(${i<1?"outreachText('"+x.id+"')":"afterText()"})">${I.copy} ${i<1?"نسخ رسالة التواصل":"نسخ رسالة بعد الموافقة"}</button>`}
-        ${x.postLink?`<a class="btn sm ghost" href="${esc(x.postLink)}" target="_blank">${I.link} منشورها</a>`:""}
+        ${x.phone?`<a class="btn sm wa" href="${waLink(x.phone, st==="wait" ? after : "")}" target="_blank">${I.wa} ${st==="wait"?"رسالة بعد الموافقة":"واتساب"}</a>`:""}
+        ${ttUrl?`<a class="btn sm ghost" href="${esc(ttUrl)}" target="_blank">${I.link} تيك توك</a>`:""}
+        ${st==="done"||st==="booked"?`<button class="btn sm" onclick="infPosted('${x.id}')">${CHECK} نشرت</button>`:""}
       </div></div>`;
-  }).join("") || `<div class="empty">${DB.influencers.length ? "ما فيه أحد بهالحالة." : "اضغطي + وأضيفي أول مشهورة."}</div>`;
+  }).join("") || `<div class="empty">${all.length ? "ما فيه أحد بهالحالة." : "اضغطي + وأضيفي أول مشهورة.<br>(بعد ربط قوقل شيت تطلع لك كل المشاهير اللي عندكم)"}</div>`;
   return h;
 }
 function outreachText(id){ const x = DB.influencers.find(i => i.id === id); return ((DB.messages.find(m => m.title === "رسالة التواصل مع المشهورة") || {}).text || "").replace("[الاسم]", x ? x.name : ""); }
 function afterText(){ return (DB.messages.find(m => m.title === "بعد موافقة المشهورة") || {}).text || ""; }
-function setInf(id, s){ const x = DB.influencers.find(i => i.id === id); upsert("influencers", {...x, status: x.status === s ? "" : s}); }
+function infPosted(id){ const x = DB.influencers.find(i => i.id === id); upsert("influencers", {...x, posted:"نعم", postDate: x.postDate || today(), status:"تم النشر"}); toast("نشرت ✓ 💜"); }
+function infStep(id, v){
+  const x = DB.influencers.find(i => i.id === id); if(!x) return;
+  if(v === "posted") return infPosted(id);
+  if(v === "wait") return upsert("influencers", {...x, posted:"لا", postDate:"", date:"", status: INF_ST[0][2]});
+  formInf(id); setTimeout(() => { const d = document.getElementById("f_date"); if(d){ d.focus(); } }, 300);
+}
 
 /* ---------- النوافذ والنماذج ---------- */
 function openSheet(html){ $("#sheetBody").innerHTML = html; $("#overlay").classList.add("show"); $("#sheet").classList.add("show"); $("#sheet").scrollTop = 0; sheetOpen = true; }
@@ -885,23 +970,30 @@ function formOcc(id){
 function saveOcc(id){ const name = val("o_name"), date = val("o_date"); if(!name || !date) return;
   upsert("occasions", {...(DB.occasions.find(x => x.id === id)||{}), id: id || uid(), name, date, note:val("o_note")}); closeSheet(); toast("انحفظت ✓"); }
 function formInf(id){
-  const x = DB.influencers.find(i => i.id === id) || {status:"contacted"};
+  const x = DB.influencers.find(i => i.id === id) || {via:"تيك توك + واتس", service:"مساج ٦٠ د + مانيكير سبا", posted:"لا"};
+  const replies = [...new Set(DB.influencers.map(i => i.replied).filter(Boolean))];
   openSheet(`<h2>${id?"تعديل":"مشهورة جديدة"}</h2>
+    ${x.code?`<div class="meta">رقم الإعلان: ${esc(x.code)}</div>`:`<div class="meta">رقم الإعلان ينحط تلقائي.</div>`}
     ${F("f_name","الاسم",x.name||"")}
-    <div class="two">${F("f_handle","الحساب",x.handle||"","text","@")}${S("f_platform","المنصة",x.platform||"انستقرام",[["انستقرام","انستقرام"],["تيك توك","تيك توك"],["سناب","سناب"],["أكثر من منصة","أكثر من منصة"]])}</div>
-    <div class="two">${F("f_followers","عدد المتابعين",x.followers||"")}${F("f_phone","الجوال",x.phone||"","tel","05xxxxxxxx")}</div>
-    <div class="two">${F("f_area","الحي",x.area||"")}${F("f_visit","تاريخ الزيارة",x.visitDate||"","date")}</div>
-    ${S("f_service","الخدمة",x.service||"",[["","—"],["مساج ريلاكس","مساج ريلاكس"],["مساج سويدي","مساج سويدي"],["مساج ديب تيشو","مساج ديب تيشو"],["مانيكير سبا","مانيكير سبا"]])}
-    ${S("f_status","الحالة",x.status||"",[["","—"],...INF_ST,["declined","اعتذرت"]])}
-    ${F("f_post","رابط منشورها",x.postLink||"","url")}
-    ${T("f_notes","ملاحظات",x.notes||"","مثلًا: بتنزل ستوري + ريلز")}
+    <div class="two">${F("f_tiktok","حساب تيك توك",x.tiktok||"","text","@")}${F("f_phone","رقم الواتس",x.phone||"","tel","05xxxxxxxx")}</div>
+    ${S("f_via","طريقة التواصل",x.via||"تيك توك + واتس",[["تيك توك","تيك توك"],["واتس","واتس"],["تيك توك + واتس","تيك توك + واتس"]])}
+    ${F("f_service","الخدمة",x.service||"")}
+    <div class="two">${F("f_date","تاريخ الموعد",x.date||"","date")}${S("f_posted","تم النشر؟",x.posted||"لا",[["لا","لا"],["نعم","نعم"]])}</div>
+    ${F("f_postDate","تاريخ النشر",x.postDate||"","date")}
+    <label class="f" for="f_replied">ردت على الواتس؟</label><input class="inp" id="f_replied" list="repList" value="${esc(x.replied||"")}">
+    <datalist id="repList">${replies.map(r => `<option value="${esc(r)}">`).join("")}</datalist>
+    ${T("f_notes","ملاحظات",x.notes||"")}
+    <div class="meta" style="margin-top:6px">الحالة تنحسب تلقائي من الموعد والنشر، مثل الشيت.</div>
     ${actions(`saveInf('${id||""}')`, id?`remove('influencers','${id}');closeSheet()`:"")}`);
 }
 function saveInf(id){
   const name = val("f_name"); if(!name){ toast("اكتبي الاسم"); return; }
-  upsert("influencers", {...(DB.influencers.find(i => i.id === id)||{}), id: id || uid(), name, handle:val("f_handle"), platform:val("f_platform"), followers:val("f_followers"),
-    phone:val("f_phone"), area:val("f_area"), visitDate:val("f_visit"), service:val("f_service"), status:val("f_status"), postLink:val("f_post"), notes:val("f_notes")});
-  closeSheet(); toast("انحفظ ✓");
+  let tiktok = val("f_tiktok"); if(tiktok && tiktok[0] !== "@") tiktok = "@" + tiktok;
+  const n = {...(DB.influencers.find(i => i.id === id)||{}), id: id || uid(), name, tiktok, phone:val("f_phone"), via:val("f_via"), service:val("f_service"),
+    date:val("f_date"), posted:val("f_posted"), postDate:val("f_postDate"), replied:val("f_replied"), notes:val("f_notes")};
+  if(n.posted === "نعم" && !n.postDate) n.postDate = today();
+  n.status = INF_ST.find(s => s[0] === infStatus(n))[2];
+  upsert("influencers", n); closeSheet(); toast("انحفظ ✓");
 }
 function formSettings(){
   openSheet(`<h2>الإعدادات</h2>
