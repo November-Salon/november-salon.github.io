@@ -623,8 +623,8 @@ function showClient(id){
     ${appts.length ? appts.map(a => `<div class="card clickable" style="padding:10px 14px" onclick="formAppt('${a.id}')"><div class="row between"><b>${a.date ? niceDate(a.date) : "⏳ بدون موعد بعد"}${a.time ? " · " + niceTime(a.time) : ""}</b><span class="tag ${stepsDone(a)===STEPS.length?"ok":""}">${AR(stepsDone(a))}/${AR(STEPS.length)} ✓</span></div>
       <div class="meta">${esc(a.service||"")}${a.duration?" · "+esc(a.duration)+" د":""}${a.area?" · "+esc(a.area):""}</div>${a.notes?`<div class="meta">${esc(a.notes)}</div>`:""}</div>`).join("") : `<div class="meta">ما فيه زيارات مسجلة.</div>`}
     <label class="f">القيفت كارد (${AR(cGifts.length)})</label>
-    ${cGifts.length ? cGifts.map(g => `<div class="card clickable" style="padding:10px 14px" onclick="formGift('${g.id}')"><div class="row between"><div><b>${g.to===c.name?"مهداة لها":"أهدتها لـ "+esc(g.to)}</b> <span class="meta">${esc(g.type||"")}${g.no?" · "+esc(g.no):""}</span><div class="meta">${esc(g.service||"")}</div></div>
-      <span class="tag ${giftState(g)==="used"?"ok":giftState(g)==="expired"?"warn":""}">${{used:"مستخدمة ✓",expired:"منتهية",soon:"قربت تنتهي",valid:"صالحة"}[giftState(g)]}</span></div></div>`).join("") : `<div class="meta">ما فيه قيفت كارد.</div>`}
+    ${cGifts.length ? cGifts.map(g => `<div class="card clickable" style="padding:10px 14px" onclick="showGift('${g.id}')"><div class="row between"><div><b>${g.to===c.name?"مهداة لها":"أهدتها لـ "+esc(g.to)}</b> <span class="meta">${esc(g.type||"")}${g.no?" · "+esc(g.no):""}</span><div class="meta">${esc(g.service||"")}${g.part?` · <b>${giftLeft(g)}</b>`:""}</div></div>
+      ${giftStateLabel(g)}</div></div>`).join("") : `<div class="meta">ما فيه قيفت كارد.</div>`}
     <div class="btns"><button class="btn" onclick="formAppt(null,'${c.id}')">+ موعد جديد</button>
       <button class="btn soft" onclick="formGift(null,{to:${esc(JSON.stringify(c.name))},_src:'client'})">🎁 + قيفت كارد مهداة لها</button></div>
     <div class="btns"><button class="btn ghost" onclick="formClient('${c.id}')">${I.edit} تعديل بياناتها</button></div>`);
@@ -675,20 +675,55 @@ function giftCard(g){
     : st === "soon" ? `<span class="tag gold">باقي ${AR(n)} يوم</span>` : `<span class="tag">صالحة${exp?` · باقي ${AR(n)} يوم`:""}</span>`;
   const canUse = st === "valid" || st === "soon";
   const two = String(g.service||"").includes("/") && !g.part;
-  return `<div class="card"><div class="clickable" onclick="formGift('${g.id}')"><div class="row between"><div class="grow">
+  return `<div class="card"><div class="clickable" onclick="showGift('${g.id}')"><div class="row between"><div class="grow">
       <h3>${esc(g.to||"—")}</h3><div class="meta">من: ${esc(g.from||"—")} · ${esc(g.type||"")}${g.no?` · <bdi>${esc(g.no)}</bdi>`:""}</div>
       <div class="meta">${esc(g.service||"")}${g.part?` · <b>${giftLeft(g)}</b>`:""}</div>
       <div class="meta">أُرسلت ${shortDate(g.sent)||"—"}${exp?` · تنتهي ${shortDate(exp)}`:""}${g.used?` · استُخدمت ${shortDate(g.used)}`:""}</div></div>
       <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">${tag}<span class="tag violet">${g._src==="client"?"مهداة من عميلة":"هدية من نوفمبر"}</span></div></div></div>
     <div class="btns"><button class="btn sm wa" onclick="openSample('${g.id}')">${I.wa} إرسال</button><button class="btn sm ghost" onclick="formGift('${g.id}')">${I.edit} تعديل</button></div>
     ${canUse?`<div class="btns"><button class="btn sm" onclick="useGift('${g.id}','')">${CHECK} استخدمتها${g.part?" كلها":""}</button>
-      ${two?`<button class="btn sm soft" onclick="useGift('${g.id}','مساج')">المساج بس</button><button class="btn sm soft" onclick="useGift('${g.id}','أظافر')">الأظافر بس</button>`:""}</div>`:""}
+      ${!g.part?`<button class="btn sm soft" onclick="useGift('${g.id}','مساج')">باقي أظافر</button><button class="btn sm soft" onclick="useGift('${g.id}','أظافر')">باقي مساج</button>`:""}</div>`:""}
   </div>`;
 }
 function useGift(id, part){
   const g = DB.gifts.find(x => x.id === id); if(!g) return;
   upsert("gifts", {...g, used: g.used || today(), part, status: part ? "صالحة وباقي " + (part.includes("مساج") ? "مانيكير" : "مساج") : "مستخدمة"});
   toast(part ? "انحفظ ✓ " + giftLeft({part}) : "استُخدمت ✓ 💜");
+  if($("#giftView")) showGift(id);
+}
+function unuseGift(id){
+  const g = DB.gifts.find(x => x.id === id); if(!g) return;
+  upsert("gifts", {...g, used: "", part: "", status: ""}); toast("رجعت صالحة ✓"); showGift(id);
+}
+function giftStateLabel(g){
+  const st = giftState(g), n = daysUntil(giftExp(g));
+  if(st === "used") return `<span class="tag ok">مستخدمة كلها ✓</span>`;
+  if(st === "expired") return `<span class="tag warn">منتهية</span>`;
+  return `<span class="tag ${st==="soon"?"gold":""}">صالحة${giftExp(g)?" · باقي "+AR(n)+" يوم":""}</span>`;
+}
+function showGift(id){
+  const g = DB.gifts.find(x => x.id === id); if(!g) return;
+  const st = giftState(g), exp = giftExp(g), canUse = st === "valid" || st === "soon";
+  const row = (k, v) => v ? `<div class="row between" style="padding:8px 0;border-bottom:1px solid var(--line)"><span class="meta">${k}</span><b style="text-align:left">${v}</b></div>` : "";
+  openSheet(`<div id="giftView"><div class="row between"><h2>🎁 <bdi>${esc(g.no||"قيفت كارد")}</bdi></h2>${giftStateLabel(g)}</div>
+    <div class="card" style="padding:6px 14px">
+      ${row("إلى", esc(g.to||"—") + (giftPhone(g.to) ? ` <span class="meta"><bdi>${esc(giftPhone(g.to))}</bdi></span>` : ""))}
+      ${row("من", esc(g.from||"—") + (giftPhone(g.from) ? ` <span class="meta"><bdi>${esc(giftPhone(g.from))}</bdi></span>` : ""))}
+      ${row("نوعها", g._src==="client" ? "مهداة من عميلة" : "هدية من نوفمبر")}
+      ${row("البطاقة", esc(g.type||""))}
+      ${row("الخدمة", esc(g.service||""))}
+      ${row("أُرسلت", niceDate(g.sent))}
+      ${row("تنتهي", exp ? niceDate(exp) : "")}
+      ${row("استُخدمت", g.used ? niceDate(g.used) : "")}
+      ${g.part ? row("الباقي", `<span style="color:var(--gold)">${giftLeft(g)}</span>`) : ""}
+    </div>
+    ${canUse ? `<label class="f">وش استخدمت؟</label>
+      <button class="btn block" onclick="useGift('${g.id}','')">${CHECK} استخدمتها كلها</button>
+      ${!g.part ? `<div class="meta" style="margin-top:8px">أو استخدمت جزء بس:</div>
+      <div class="two"><button class="btn soft block" onclick="useGift('${g.id}','مساج')">باقي الأظافر</button>
+        <button class="btn soft block" onclick="useGift('${g.id}','أظافر')">باقي المساج</button></div>` : ""}` : ""}
+    ${g.used ? `<button class="btn ghost block" onclick="unuseGift('${g.id}')">↩︎ رجعيها صالحة (لو انضغطت بالغلط)</button>` : ""}
+    <div class="btns"><button class="btn wa" onclick="openSample('${g.id}')">${I.wa} إرسال</button><button class="btn ghost" onclick="formGift('${g.id}')">${I.edit} تعديل</button></div></div>`);
 }
 function formGift(id, preset){
   const g = DB.gifts.find(x => x.id === id) || {_src:"november", type:"كلاسيك", sent: today(), ...(preset||{})};
