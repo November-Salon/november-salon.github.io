@@ -597,6 +597,7 @@ function showClient(id){
   const c = DB.clients.find(x => x.id === id); if(!c) return;
   const appts = DB.appointments.filter(a => a.clientId === id).sort((a,b) => b.date.localeCompare(a.date));
   const msgs = DB.messages.slice().sort(byOrder);
+  const cGifts = DB.gifts.filter(g => g.to === c.name || g.from === c.name);
   openSheet(`<h2>${esc(c.name)}</h2>
     <div class="meta">${esc(c.area||"")}${c.door?" · باب/شقة "+esc(c.door):""}</div>
     ${c.birthday?`<div class="meta">🎂 ${shortDate("2000-"+String(c.birthday).slice(5))}</div>`:""}
@@ -611,7 +612,12 @@ function showClient(id){
     ${c.feedback?`<label class="f">ملاحظات وشكاوى</label><div class="card"><p style="margin:0">${esc(c.feedback)}</p></div>`:""}
     <label class="f">زياراتها (${AR(appts.length)})</label>
     ${appts.length ? appts.map(a => `<div class="card" style="padding:10px 14px"><b>${niceDate(a.date)}</b> <span class="meta">${esc(a.service||"")}</span></div>`).join("") : `<div class="meta">ما فيه زيارات مسجلة.</div>`}
-    <div class="btns"><button class="btn" onclick="formAppt(null,'${c.id}')">+ موعد لها</button><button class="btn soft" onclick="formClient('${c.id}')">${I.edit} تعديل</button></div>`);
+    <label class="f">القيفت كارد (${AR(cGifts.length)})</label>
+    ${cGifts.length ? cGifts.map(g => `<div class="card clickable" style="padding:10px 14px" onclick="formGift('${g.id}')"><div class="row between"><div><b>${g.to===c.name?"مهداة لها":"أهدتها لـ "+esc(g.to)}</b> <span class="meta">${esc(g.type||"")}${g.no?" · "+esc(g.no):""}</span><div class="meta">${esc(g.service||"")}</div></div>
+      <span class="tag ${giftState(g)==="used"?"ok":giftState(g)==="expired"?"warn":""}">${{used:"مستخدمة ✓",expired:"منتهية",soon:"قربت تنتهي",valid:"صالحة"}[giftState(g)]}</span></div></div>`).join("") : `<div class="meta">ما فيه قيفت كارد.</div>`}
+    <div class="btns"><button class="btn" onclick="formAppt(null,'${c.id}')">+ موعد جديد</button>
+      <button class="btn soft" onclick="formGift(null,{to:${esc(JSON.stringify(c.name))},_src:'client'})">🎁 + قيفت كارد مهداة لها</button></div>
+    <div class="btns"><button class="btn ghost" onclick="formClient('${c.id}')">${I.edit} تعديل بياناتها</button></div>`);
 }
 
 function sendTpl(cid, mid){
@@ -666,6 +672,7 @@ function giftCard(g){
       <div class="meta">${esc(g.service||"")}${g.part?` · <b>${giftLeft(g)}</b>`:""}</div>
       <div class="meta">أُرسلت ${shortDate(g.sent)||"—"}${exp?` · تنتهي ${shortDate(exp)}`:""}${g.used?` · استُخدمت ${shortDate(g.used)}`:""}</div></div>
       <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">${tag}<span class="tag violet">${g._src==="client"?"طلب عميلة":"من نوفمبر"}</span></div></div></div>
+    <div class="btns"><button class="btn sm soft" onclick="openSample('${g.id}')">🎁 العينة والبطاقة</button></div>
     ${canUse?`<div class="btns"><button class="btn sm" onclick="useGift('${g.id}','')">${CHECK} استخدمتها${g.part?" كلها":""}</button>
       ${two?`<button class="btn sm soft" onclick="useGift('${g.id}','مساج')">المساج بس</button><button class="btn sm soft" onclick="useGift('${g.id}','أظافر')">الأظافر بس</button>`:""}</div>`:""}
   </div>`;
@@ -675,8 +682,8 @@ function useGift(id, part){
   upsert("gifts", {...g, used: g.used || today(), part, status: part ? "صالحة وباقي " + (part.includes("مساج") ? "مانيكير" : "مساج") : "مستخدمة"});
   toast(part ? "انحفظ ✓ " + giftLeft({part}) : "استُخدمت ✓ 💜");
 }
-function formGift(id){
-  const g = DB.gifts.find(x => x.id === id) || {_src:"november", type:"كلاسيك", sent: today()};
+function formGift(id, preset){
+  const g = DB.gifts.find(x => x.id === id) || {_src:"november", type:"كلاسيك", sent: today(), ...(preset||{})};
   openSheet(`<h2>${id?"تعديل القيفت كارد":"قيفت كارد جديد"}</h2>
     ${g.no?`<div class="meta">رقم البطاقة: <bdi>${esc(g.no)}</bdi></div>`:""}
     ${S("g_src","نوعها",g._src||"november",[["november","هدية من نوفمبر"],["client","طلب عميلة (تهدي أحد)"]])}
@@ -695,8 +702,128 @@ function saveGift(id){
   const old = DB.gifts.find(x => x.id === id) || {};
   const n = {...old, id: id || uid(), _src: val("g_src"), type: val("g_type"), from: val("g_from"), to, service: val("g_service"), sent: val("g_sent"), used: val("g_used"), part: val("g_part")};
   if(n.sent !== old.sent) n.expires = "";
-  upsert("gifts", n); closeSheet(); toast("انحفظ ✓");
+  if(!n.no) n.no = nextGiftNo();
+  upsert("gifts", n); closeSheet(); toast("انحفظ ✓ " + n.no);
 }
+
+/* عينة القيفت كارد */
+const CARD_TPL = {"كلاسيك": ["classic", 688, 1223, [[434, 248, 439], [478, 269, 439], [522, 287, 439], [566, 299, 438]]], "بيرثداي": ["birthday", 940, 1669, [[613, 345, 654], [676, 375, 654], [739, 398, 654], [802, 416, 654]]], "عروسة": ["bride", 940, 1669, [[613, 345, 654], [676, 375, 654], [739, 398, 654], [802, 416, 654]]], "يوم الأم": ["mother", 940, 1669, [[613, 345, 654], [676, 375, 654], [739, 398, 654], [802, 416, 654]]], "تخرج": ["grad", 940, 1669, [[613, 345, 654], [676, 375, 654], [739, 398, 654], [802, 416, 654]]], "مولودة بنت": ["girl", 940, 1669, [[613, 345, 654], [676, 375, 654], [739, 398, 654], [802, 416, 654]]], "مولود ولد": ["boy", 940, 1669, [[613, 345, 654], [676, 375, 654], [739, 398, 654], [802, 416, 654]]], "خطوبة": ["engagement", 940, 1669, [[613, 345, 654], [676, 375, 654], [739, 398, 654], [802, 416, 654]]], "عيد": ["eid", 940, 1669, [[613, 345, 654], [676, 375, 654], [739, 398, 654], [802, 416, 654]]], "ترقية": ["promotion", 940, 1669, [[613, 345, 654], [676, 375, 654], [739, 398, 654], [802, 416, 654]]], "وظيفة": ["job", 940, 1669, [[613, 345, 654], [676, 375, 654], [739, 398, 654], [802, 416, 654]]], "فلنتاين": ["valentine", 940, 1669, [[613, 345, 654], [676, 375, 654], [739, 398, 654], [802, 416, 654]]], "صداقة": ["friendship", 940, 1669, [[613, 345, 654], [676, 375, 654], [739, 398, 654], [802, 416, 654]]], "بيت جديد": ["home", 940, 1669, [[613, 345, 654], [676, 375, 654], [739, 398, 654], [802, 416, 654]]], "شفاء مريض": ["getwell", 940, 1669, [[613, 345, 654], [676, 375, 654], [739, 398, 654], [802, 416, 654]]], "رجوع من سفر": ["welcome", 940, 1669, [[613, 345, 654], [676, 375, 654], [739, 398, 654], [802, 416, 654]]], "حج": ["hajj", 940, 1669, [[613, 345, 654], [676, 375, 654], [739, 398, 654], [802, 416, 654]]], "عمرة": ["umrah", 940, 1669, [[613, 345, 654], [676, 375, 654], [739, 398, 654], [802, 416, 654]]], "سيارة جديدة": ["car", 940, 1669, [[613, 345, 654], [676, 375, 654], [739, 398, 654], [802, 416, 654]]]};
+CARD_TPL["إعلان"] = CARD_TPL["كلاسيك"];
+const cardTpl = type => CARD_TPL[type] || CARD_TPL["كلاسيك"];
+function nextGiftNo(){
+  const max = Math.max(0, ...DB.gifts.map(g => { const m = String(g.no||"").match(/^NOV-(\d+)/); return m ? Number(m[1]) : 0; }));
+  return "NOV-" + String(max + 1).padStart(3, "0");
+}
+function loadImg(src){ return new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; }); }
+function rr(ctx, x, y, w, h, r){ ctx.beginPath(); ctx.moveTo(x+r, y); ctx.arcTo(x+w, y, x+w, y+h, r); ctx.arcTo(x+w, y+h, x, y+h, r); ctx.arcTo(x, y+h, x, y, r); ctx.arcTo(x, y, x+w, y, r); ctx.closePath(); }
+const giftSvcShort = sv => String(sv||"").replace(/\s*\(٦٠ د\)\s*/g, " ").replace(/\s+/g, " ").trim();
+async function cardInside(g){
+  const [k, W, H, lines] = cardTpl(g.type);
+  await document.fonts.load('500 30px "IBM Plex Sans Arabic"').catch(()=>{});
+  const img = await loadImg("cards/" + k + "-in.jpg");
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const x = c.getContext("2d"); x.drawImage(img, 0, 0, W, H);
+  const fs = Math.round(W * 0.031), lift = Math.round(W * 0.01);
+  const vals = [g.to, g.from, giftSvcShort(g.service), g.no];
+  vals.forEach((v, i) => {
+    if(!v) return;
+    const [y, x0, x1] = lines[i];
+    let size = fs; const font = i === 3 ? `${size}px Georgia, "Times New Roman", serif` : `500 ${size}px "IBM Plex Sans Arabic", sans-serif`;
+    x.font = font; x.fillStyle = "#3B2747"; x.textAlign = "center"; x.direction = i === 3 ? "ltr" : "rtl";
+    while(x.measureText(v + (i===0?" ♥":"")).width > (x1 - x0) - 10 && size > 12){ size--; x.font = font.replace(/\d+px/, size + "px"); }
+    if(i === 0){
+      const tw = x.measureText(v).width, hw = x.measureText(" ♥").width, cx = (x0 + x1) / 2;
+      x.fillText(v, cx + hw/2, y - lift);
+      x.fillStyle = "#C2185B"; x.direction = "ltr"; x.textAlign = "right"; x.fillText("♥ ", cx + hw/2 - tw/2, y - lift);
+    } else x.fillText(v, (x0 + x1) / 2, y - lift);
+  });
+  return c;
+}
+function recipientMsg(g){
+  const t = (DB.messages.find(m => m.title === "رسالة مع القيفت كارد") || {}).text || "";
+  return g.to ? t.replace("مساء الخير", "مساء الخير " + g.to) : t;
+}
+function sampleMsg(){ return (DB.messages.find(m => m.title === "عينة القيفت كارد (لمن أهدت)") || {}).text || "وهذه العينة لهديتك💜\nبتوصل بنفس الشكل الموضح ومرفق معه الرسالة."; }
+function wrapRtl(x, text, maxW){
+  const out = [];
+  String(text).replace(/\*/g, "").split("\n").forEach(par => {
+    if(!par.trim()){ out.push(""); return; }
+    let line = "";
+    par.split(" ").forEach(w => { const t = line ? line + " " + w : w; if(x.measureText(t).width > maxW && line){ out.push(line); line = w; } else line = t; });
+    out.push(line);
+  });
+  while(out.length && out[out.length-1] === "") out.pop();
+  return out;
+}
+async function cardSample(g){
+  const [k, W0, H0] = cardTpl(g.type);
+  const [inside, outside] = await Promise.all([cardInside(g), loadImg("cards/" + k + "-out.jpg")]);
+  await document.fonts.load('400 44px "Amiri"').catch(()=>{});
+  const W = 1654, iw = 500, ih = Math.round(iw * H0 / W0);
+  const m = document.createElement("canvas").getContext("2d");
+  m.font = '400 30px "IBM Plex Sans Arabic", sans-serif'; m.direction = "rtl";
+  const body = wrapRtl(m, recipientMsg(g), 1150);
+  const boxY = 415 + ih + 210, boxH = 120 + body.length * 54 + 40;
+  const H = boxY + boxH + 190;
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const x = c.getContext("2d");
+  x.fillStyle = "#F5F1EB"; x.fillRect(0, 0, W, H);
+  rr(x, 48, 48, W - 96, H - 96, 50); x.strokeStyle = "#C8A26A"; x.lineWidth = 2.5; x.stroke();
+  x.textAlign = "center"; x.direction = "ltr"; x.fillStyle = "#261732";
+  x.font = '400 46px Georgia, serif'; x.letterSpacing = "18px"; x.fillText("NOVEMBER", W/2 + 9, 140);
+  x.font = '400 18px Georgia, serif'; x.letterSpacing = "10px"; x.fillStyle = "#8B7566"; x.fillText("HOME SALON", W/2 + 5, 190);
+  x.letterSpacing = "0px"; x.fillStyle = "#C8A26A"; x.fillRect(W/2 - 130, 215, 260, 2);
+  x.direction = "rtl"; x.fillStyle = "#261732"; x.font = '700 48px "Amiri", serif'; x.fillText("عينة", W/2, 290);
+  x.direction = "ltr"; x.fillStyle = "#8B7566"; x.font = 'italic 26px Georgia, serif'; x.fillText("Sample", W/2, 335);
+  const pos = [[W/2 + 60, outside, "من الخارج", "تصلها هدية مقفلة"], [W/2 - 60 - iw, inside, "من الداخل", "بطاقتها باسمها مع الخدمة"]];
+  pos.forEach(([px, im, lab, cap]) => {
+    x.save(); x.shadowColor = "rgba(38,23,50,.12)"; x.shadowBlur = 24; x.shadowOffsetY = 8;
+    rr(x, px, 415, iw, ih, 26); x.fillStyle = "#fff"; x.fill(); x.restore();
+    x.save(); rr(x, px, 415, iw, ih, 26); x.clip(); x.drawImage(im, px, 415, iw, ih); x.restore();
+    rr(x, px + iw/2 - 125, 415 + ih + 22, 250, 64, 32); x.fillStyle = "#261732"; x.fill();
+    x.direction = "rtl"; x.textAlign = "center"; x.fillStyle = "#fff"; x.font = '500 28px "IBM Plex Sans Arabic", sans-serif'; x.fillText(lab, px + iw/2, 415 + ih + 64);
+    x.fillStyle = "#8B7566"; x.font = '400 26px "IBM Plex Sans Arabic", sans-serif'; x.fillText(cap, px + iw/2, 415 + ih + 132);
+  });
+  rr(x, 206, boxY, W - 412, boxH, 40); x.fillStyle = "#fff"; x.fill(); x.strokeStyle = "#E5D7C3"; x.lineWidth = 2; x.stroke();
+  x.direction = "rtl"; x.textAlign = "right"; x.fillStyle = "#261732"; x.font = '500 30px "IBM Plex Sans Arabic", sans-serif';
+  x.fillText("رسالة تصلها مع البطاقة:", W - 266, boxY + 70);
+  x.fillStyle = "#C8A26A"; x.fillRect(W - 266 - 330, boxY + 92, 330, 2);
+  x.fillStyle = "#3B2747"; x.font = '400 30px "IBM Plex Sans Arabic", sans-serif';
+  body.forEach((ln, i) => x.fillText(ln, W - 266, boxY + 150 + i * 54));
+  x.direction = "ltr"; x.textAlign = "center"; x.fillStyle = "#8B7566"; x.font = 'italic 26px Georgia, serif'; x.fillText("@relatedtonovember", W/2, H - 110);
+  return c;
+}
+const toBlob = (c, type="image/jpeg", q=.9) => new Promise(ok => c.toBlob(ok, type, q));
+async function shareFiles(files, text, title){
+  if(text) await copy(text).catch(()=>{});
+  try{
+    if(navigator.canShare && navigator.canShare({files})){ await navigator.share({files, title}); return true; }
+  }catch(e){ if(e && e.name === "AbortError") return true; }
+  files.forEach(f => { const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); });
+  return false;
+}
+let SAMPLE = null;
+async function openSample(id){
+  let g = DB.gifts.find(x => x.id === id); if(!g) return;
+  if(!g.no){ g = {...g, no: nextGiftNo()}; upsert("gifts", g); }
+  openSheet(`<h2>عينة القيفت كارد</h2><div class="meta">${esc(g.type||"كلاسيك")} · ${esc(g.no)} · من ${esc(g.from||"—")} إلى ${esc(g.to||"—")}</div>
+    <div id="smpBox" class="empty" style="padding:30px">جاري تجهيز العينة…</div>`);
+  try{
+    const [smp, ins] = await Promise.all([cardSample(g), cardInside(g)]);
+    const [k] = cardTpl(g.type);
+    SAMPLE = {g, smp: new File([await toBlob(smp)], `عينة ${g.no}.jpg`, {type:"image/jpeg"}),
+      ins: new File([await toBlob(ins)], `${g.no} من الداخل.jpg`, {type:"image/jpeg"}),
+      out: new File([await (await fetch("cards/" + k + "-out.jpg")).blob()], `${g.no} من الخارج.jpg`, {type:"image/jpeg"})};
+    $("#smpBox").outerHTML = `<img src="${URL.createObjectURL(SAMPLE.smp)}" style="width:100%;border-radius:14px;border:1px solid var(--line);margin-top:10px" alt="العينة">
+      <label class="f">١. للي أهدت (${esc(g.from||"")})</label>
+      <button class="btn wa block" onclick="sendSample()">${I.wa} أرسلي العينة + رسالتها</button>
+      <label class="f">٢. لصاحبة الهدية (${esc(g.to||"")})</label>
+      <button class="btn block" onclick="sendCard()">🎁 أرسلي البطاقة (من الخارج + من الداخل) + الرسالة</button>
+      <div class="meta" style="margin-top:8px">الرسالة تنسخ تلقائي، وبعد ما ترسلين الصور في الواتس الصقيها.</div>`;
+  }catch(e){ const b = $("#smpBox"); if(b) b.textContent = "ما قدرت أجهز العينة، تأكدي من النت وجربي مرة ثانية."; }
+}
+async function sendSample(){ if(!SAMPLE) return; const ok = await shareFiles([SAMPLE.smp], sampleMsg(), "عينة القيفت كارد"); toast(ok ? "رسالة العينة انسخت ✓ الصقيها بعد الصورة" : "انحفظت الصورة ✓"); }
+async function sendCard(){ if(!SAMPLE) return; const ok = await shareFiles([SAMPLE.out, SAMPLE.ins], recipientMsg(SAMPLE.g), "قيفت كارد نوفمبر"); toast(ok ? "الرسالة انسخت ✓ الصقيها بعد الصور" : "انحفظت الصور ✓"); }
 
 /* الخدمات */
 const SVC_CATS = [["nails","الأظافر"],["massage","المساج"],["targeted","المساج الموضعي"],["packages","الباقات"],["occasions","المناسبات"]];
