@@ -427,7 +427,7 @@ function render(){
 }
 function fabAction(){
   if(tab==="today") return sub.today==="tasks" ? ()=>formTask() : ()=>formAppt(null, null, {date: selDay});
-  if(tab==="clients") return ()=>formClient();
+  if(tab==="clients") return sub.clients === "gifts" ? ()=>formGift(null,{_src:"client"}) : ()=>formClient();
   if(tab==="services") return ()=>formService({cat:sub.services});
   if(tab==="messages") return sub.messages === "send" ? ()=>formGift(null,{_src:"client"}) : ()=>formMessage({cat:sub.messages});
   if(tab==="content") return sub.content==="ideas" ? ()=>formIdea() : sub.content==="occ" ? ()=>formOcc() : ()=>formPost({platform:sub.content});
@@ -586,15 +586,41 @@ function vClients(){
   let list = DB.clients.slice().sort((a,b) => String(a.name).localeCompare(String(b.name), "ar"));
   if(q) list = list.filter(c => [c.name,c.phone,c.area,c.notes].join(" ").includes(q));
   const m = new Date().getMonth()+1;
-  let h = head("العميلات", AR(DB.clients.length) + " عميلة");
+  if(sub.clients === "gifts") return vGiftPeople();
+  const giftNames = new Set(DB.gifts.flatMap(g => [g.to, g.from]).map(x => String(x||"").trim()).filter(Boolean));
+  list = list.filter(c => !giftNames.has(String(c.name).trim()));
+  let h = head("العميلات", AR(list.length) + " عميلة");
+  h += seg("clients", [["list","📅 مواعيد عامة"],["gifts","🎁 قيفت كارد"]]);
   h += `<input id="q" class="inp search" placeholder="ابحثي بالاسم أو الرقم أو الحي" value="${esc(clientQuery)}" oninput="clientQuery=this.value;drawClientList()">`;
   h += `<div id="clist">${clientList(list, m)}</div>`;
   return h;
 }
 function drawClientList(){
-  const q = clientQuery.trim(); let list = DB.clients.slice().sort((a,b) => String(a.name).localeCompare(String(b.name), "ar"));
+  const q = clientQuery.trim(); const gn = new Set(DB.gifts.flatMap(g => [g.to, g.from]).map(x => String(x||"").trim()).filter(Boolean));
+  let list = DB.clients.filter(c => !gn.has(String(c.name).trim())).sort((a,b) => String(a.name).localeCompare(String(b.name), "ar"));
   if(q) list = list.filter(c => [c.name,c.phone,c.area,c.notes].join(" ").includes(q));
   $("#clist").innerHTML = clientList(list, new Date().getMonth()+1);
+}
+function vGiftPeople(){
+  const people = {};
+  DB.gifts.forEach(g => {
+    [["to", g.to], ["from", g._src === "november" ? "" : g.from]].forEach(([r, n]) => { n = String(n||"").trim(); if(!n || n === "نوفمبر") return;
+      const p = people[n] = people[n] || {name:n, to:0, from:0, valid:0}; p[r]++; if(r === "to" && ["valid","soon"].includes(giftState(g))) p.valid++; });
+  });
+  const q = clientQuery.trim();
+  let list = Object.values(people).filter(p => !q || p.name.includes(q) || (giftPhone(p.name)||"").includes(q)).sort((a,b) => b.valid - a.valid || a.name.localeCompare(b.name, "ar"));
+  let h = head("العميلات", AR(Object.keys(people).length) + " عميلة بالقيفت كارد");
+  h += seg("clients", [["list","📅 مواعيد عامة"],["gifts","🎁 قيفت كارد"]]);
+  h += `<input id="q" class="inp search" placeholder="ابحثي بالاسم أو الرقم" value="${esc(clientQuery)}" onchange="clientQuery=this.value;render()">`;
+  h += list.map(p => `<div class="card clickable" onclick="openGiftPerson(${esc(JSON.stringify(p.name))})"><div class="row between"><div class="grow"><h3>${esc(p.name)}</h3>
+      <div class="meta">${giftPhone(p.name)?"<bdi>"+esc(giftPhone(p.name))+"</bdi> · ":""}${p.to?"مهداة لها "+AR(p.to):""}${p.to&&p.from?" · ":""}${p.from?"أهدت "+AR(p.from):""}</div></div>
+      ${p.valid?`<span class="tag">${AR(p.valid)} صالحة</span>`:""}</div></div>`).join("") || `<div class="empty">ما فيه قيفت كارد للحين.</div>`;
+  return h;
+}
+function openGiftPerson(name){
+  let c = DB.clients.find(x => String(x.name).trim() === name);
+  if(!c){ c = {id:uid(), name, phone:"", area:"", notes:"", feedback:"", birthday:"", door:"", location:""}; upsert("clients", c); }
+  showClient(c.id);
 }
 function clientList(list, m){
   if(!list.length) return `<div class="empty">${DB.clients.length ? "ما لقيت أحد بهالاسم." : "ما فيه عميلات للحين.<br>اضغطي + وأضيفي أول عميلة."}</div>`;
@@ -685,7 +711,7 @@ function giftCard(g){
       <div class="meta">${esc(g.service||"")}${g.part?` · <b>${giftLeft(g)}</b>`:""}</div>
       <div class="meta">أُرسلت ${shortDate(g.sent)||"—"}${exp?` · تنتهي ${shortDate(exp)}`:""}${g.used?` · استُخدمت ${shortDate(g.used)}`:""}</div></div>
       <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">${tag}<span class="tag violet">${g._src==="client"?"مهداة من عميلة":"هدية من نوفمبر"}</span></div></div></div>
-    <div class="btns"><button class="btn sm wa" onclick="openSample('${g.id}')">${I.wa} إرسال</button><button class="btn sm ghost" onclick="formGift('${g.id}')">${I.edit} تعديل</button></div>
+    <div class="btns"><button class="btn sm wa" onclick="openSample('${g.id}')">${I.wa} إرسال</button><button class="btn sm soft" onclick="giftAppt('${g.id}')">📅 موعد</button><button class="btn sm ghost" onclick="formGift('${g.id}')">${I.edit} تعديل</button></div>
     ${canUse?`<div class="btns"><button class="btn sm" onclick="useGift('${g.id}','')">${CHECK} استخدمتها${g.part?" كلها":""}</button>
       ${!g.part?`<button class="btn sm soft" onclick="useGift('${g.id}','مساج')">باقي أظافر</button><button class="btn sm soft" onclick="useGift('${g.id}','أظافر')">باقي مساج</button>`:""}</div>`:""}
   </div>`;
@@ -695,6 +721,11 @@ function useGift(id, part){
   upsert("gifts", {...g, used: g.used || today(), part, status: part ? "صالحة وباقي " + (part.includes("مساج") ? "مانيكير" : "مساج") : "مستخدمة"});
   toast(part ? "انحفظ ✓ " + giftLeft({part}) : "استُخدمت ✓ 💜");
   if($("#giftView")) showGift(id);
+}
+function giftAppt(id){
+  const g = DB.gifts.find(x => x.id === id); if(!g) return;
+  const c = DB.clients.find(x => String(x.name).trim() === String(g.to||"").trim());
+  formAppt(null, c ? c.id : null, {date:"", client: g.to || "", service: g.service || "", notes: "قيفت كارد " + (g.no||"") + (g.from ? " من " + g.from : "")});
 }
 function unuseGift(id){
   const g = DB.gifts.find(x => x.id === id); if(!g) return;
@@ -728,7 +759,7 @@ function showGift(id){
       <div class="two"><button class="btn soft block" onclick="useGift('${g.id}','مساج')">باقي الأظافر</button>
         <button class="btn soft block" onclick="useGift('${g.id}','أظافر')">باقي المساج</button></div>` : ""}` : ""}
     ${g.used ? `<button class="btn ghost block" onclick="unuseGift('${g.id}')">↩︎ رجعيها صالحة (لو انضغطت بالغلط)</button>` : ""}
-    <div class="btns"><button class="btn wa" onclick="openSample('${g.id}')">${I.wa} إرسال</button><button class="btn ghost" onclick="formGift('${g.id}')">${I.edit} تعديل</button></div></div>`);
+    <div class="btns"><button class="btn wa" onclick="openSample('${g.id}')">${I.wa} إرسال</button><button class="btn soft" onclick="giftAppt('${g.id}')">📅 موعد</button><button class="btn ghost" onclick="formGift('${g.id}')">${I.edit} تعديل</button></div></div>`);
 }
 function formGift(id, preset){
   const g = DB.gifts.find(x => x.id === id) || {_src:"november", type:"كلاسيك", sent: today(), ...(preset||{})};
@@ -1024,7 +1055,8 @@ function vMessages(){
   h += seg("messages", [["wa","ردود الواتس"],["after","بعد الموعد"],["send","🎁 القيفت كارد"],["gift","رسائل القيفت"],["inf","المشاهير"]]);
   if(cat === "send"){
     h += `<div class="btns" style="margin-bottom:10px"><button class="btn wa" onclick="formGift(null,{_src:'client'})">+ مهداة من عميلة</button>
-      <button class="btn soft" onclick="formGift(null,{_src:'november'})">+ هدية من نوفمبر</button></div>`;
+      <button class="btn soft" onclick="formGift(null,{_src:'november'})">+ هدية من نوفمبر</button></div>
+      <button class="btn ghost block" style="margin-bottom:10px" onclick="formAppt(null,null,{date:''})">📅 + موعد جديد لصاحبة قيفت كارد</button>`;
     h += vGiftsBody();
     return h;
   }
@@ -1152,7 +1184,7 @@ function serviceOptions(){
 let pendingEventId = "";
 function formAppt(id, clientId, preset){
   preset = preset || {}; pendingEventId = preset.eventId || "";
-  const a = DB.appointments.find(x => x.id === id) || {date: preset.date || today(), time: preset.time || "", client: preset.client || "", clientId: clientId||""};
+  const a = DB.appointments.find(x => x.id === id) || {date: ("date" in preset) ? preset.date : today(), time: preset.time || "", client: preset.client || "", clientId: clientId||"", service: preset.service || "", notes: preset.notes || ""};
   const c0 = DB.clients.find(c => c.id === (a.clientId||clientId));
   openSheet(`<h2>${id?"تعديل الموعد":"موعد جديد"}</h2>
     <div class="meta">الحجز نفسه في Fresha، هنا بس عشان جدولكم.</div>
