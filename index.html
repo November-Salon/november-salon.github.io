@@ -812,7 +812,8 @@ function vInfluencers(){
       ${x.notes?`<p class="meta">${esc(x.notes)}</p>`:""}</div>${x.code?`<span class="tag">${esc(x.code)}</span>`:""}</div>
       <div class="statusbar">${INF_ST.map(([v,l],j) => `<button class="${st===v?"on":j<i?"past":""}" onclick="infStep('${x.id}','${v}')">${l}</button>`).join("")}</div>
       <div class="btns">
-        ${x.phone?`<a class="btn sm wa" href="${waLink(x.phone, st==="wait" ? after : "")}" target="_blank">${I.wa} ${st==="wait"?"رسالة بعد الموافقة":"واتساب"}</a>`:""}
+        ${x.phone?`<a class="btn sm wa" href="${waLink(x.phone, outreachText(x.id))}" target="_blank">${I.wa} رسالة التعاون</a>
+          <a class="btn sm soft" href="${waLink(x.phone, after)}" target="_blank">${I.wa} بعد الموافقة</a>`:""}
         ${ttUrl?`<a class="btn sm ghost" href="${esc(ttUrl)}" target="_blank">${I.link} تيك توك</a>`:""}
         ${st==="done"||st==="booked"?`<button class="btn sm" onclick="infPosted('${x.id}')">${CHECK} نشرت</button>`:""}
       </div></div>`;
@@ -980,6 +981,8 @@ function formInf(id){
     ${x.code?`<div class="meta">رقم الإعلان: ${esc(x.code)}</div>`:`<div class="meta">رقم الإعلان ينحط تلقائي.</div>`}
     ${F("f_name","الاسم",x.name||"")}
     <div class="two">${F("f_tiktok","حساب تيك توك",x.tiktok||"","text","@")}${F("f_phone","رقم الواتس",x.phone||"","tel","05xxxxxxxx")}</div>
+    <div class="btns"><button class="btn wa" style="flex:1" onclick="infWaFromForm('${id||""}','out')">${I.wa} رسالة التعاون</button>
+      <button class="btn soft" style="flex:1" onclick="infWaFromForm('${id||""}','after')">${I.wa} بعد الموافقة</button></div>
     ${S("f_via","طريقة التواصل",x.via||"تيك توك + واتس",[["تيك توك","تيك توك"],["واتس","واتس"],["تيك توك + واتس","تيك توك + واتس"]])}
     ${F("f_service","الخدمة",x.service||"")}
     <div class="two">${F("f_date","تاريخ الموعد",x.date||"","date")}${S("f_posted","تم النشر؟",x.posted||"لا",[["لا","لا"],["نعم","نعم"]])}</div>
@@ -990,14 +993,21 @@ function formInf(id){
     <div class="meta" style="margin-top:6px">الحالة تنحسب تلقائي من الموعد والنشر، مثل الشيت.</div>
     ${actions(`saveInf('${id||""}')`, id?`remove('influencers','${id}');closeSheet()`:"")}`);
 }
-function saveInf(id){
+function infWaFromForm(id, kind){
+  const name = val("f_name"), phone = val("f_phone");
+  if(!phone){ toast("اكتبي رقم الواتس أول"); return; }
+  const text = kind === "out" ? ((DB.messages.find(m => m.title === "رسالة التواصل مع المشهورة") || {}).text || "").replace("[الاسم]", name) : afterText();
+  window.open(waLink(phone, text), "_blank");
+  if(name) saveInf(id, true);
+}
+function saveInf(id, quiet){
   const name = val("f_name"); if(!name){ toast("اكتبي الاسم"); return; }
   let tiktok = val("f_tiktok"); if(tiktok && tiktok[0] !== "@") tiktok = "@" + tiktok;
   const n = {...(DB.influencers.find(i => i.id === id)||{}), id: id || uid(), name, tiktok, phone:val("f_phone"), via:val("f_via"), service:val("f_service"),
     date:val("f_date"), posted:val("f_posted"), postDate:val("f_postDate"), replied:val("f_replied"), notes:val("f_notes")};
   if(n.posted === "نعم" && !n.postDate) n.postDate = today();
   n.status = INF_ST.find(s => s[0] === infStatus(n))[2];
-  upsert("influencers", n); closeSheet(); toast("انحفظ ✓");
+  upsert("influencers", n); closeSheet(); if(!quiet) toast("انحفظ ✓");
 }
 function formSettings(){
   openSheet(`<h2>الإعدادات</h2>
