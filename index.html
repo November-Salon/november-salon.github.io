@@ -895,16 +895,45 @@ async function openSample(id){
       <label class="f">٢. لصاحبة الهدية (${esc(g.to||"")}${giftPhone(g.to)?" · "+esc(giftPhone(g.to)):""})</label>
       ${giftSendBtns("to")}
       ${(SAMPLE.upS||SAMPLE.upC)?`<button class="btn ghost block" onclick="swapGiftFiles()">🔁 الملفات معكوسة؟ بدّليهم</button>`:""}
-      <div class="meta" style="margin-top:8px">الزر الأخضر يرسل الملف والرسالة مع بعض: اختاري واتساب ← محادثتها ← إرسال. إذا رقمها مو محفوظ، افتحي محادثتها أول بالزر اللي تحته، وبتطلع لك أول وحدة.</div>`;
+      <div class="meta" style="margin-top:8px">الزر الأخضر يفتح محادثتها برقمها والرسالة مكتوبة وفيها رابط ملفها، تضغطين إرسال بس.</div>`;
+    prepGiftLink("from"); prepGiftLink("to");
   }catch(e){ const b = $("#smpBox"); if(b) b.textContent = "ما قدرت أجهز العينة، تأكدي من النت وجربي مرة ثانية."; }
 }
 function giftSendBtns(who){
   const g = SAMPLE.g, ph = giftPhone(who === "from" ? g.from : g.to), up = who === "from" ? SAMPLE.upS : SAMPLE.upC;
   const what = who === "from" ? "العينة" : "القيفت كارد", fn = who === "from" ? "sendSample" : "sendCard";
   const fileNote = `<div class="meta">📎 ${up ? "ملفك: " + esc(up.name) : "ملف " + what + " يتسوى تلقائي"}</div>`;
-  const main = `<button class="btn wa block" onclick="${fn}()">${I.wa} أرسلي ${what} + الرسالة</button>`;
-  if(!ph) return fileNote + main;
-  return fileNote + main + `<button class="btn ghost block" onclick="giftWa('${who}', true)">رقمها مو محفوظ؟ افتحي محادثتها أول</button>`;
+  if(!ph) return fileNote + `<button class="btn wa block" onclick="${fn}()">${I.wa} أرسلي ${what} + الرسالة</button><div class="meta">ضيفي رقمها بالتعديل (✏️ فوق) عشان يفتح محادثتها على طول.</div>`;
+  return fileNote + `<button class="btn wa block" id="lnkBtn_${who}" onclick="giftSendLink('${who}')">${I.wa} أرسلي على رقمها: ${what} + الرسالة</button>
+    <div class="meta" id="lnkSt_${who}">${apiUrl() ? "⏳ جاري تجهيز رابط الملف…" : "التطبيق مو مربوط بالشيت، فالرابط ما يشتغل. استخدمي الزر اللي تحت."}</div>
+    <button class="btn ghost block" onclick="${fn}()">أو أرسليه ملف مرفق (تختارين المحادثة)</button>`;
+}
+/* رفع الملف لقوقل درايف عشان يروح رابطه مع الرسالة على رقمها */
+const GLINKS = store.get("nov_glinks", {});
+function fileB64(f){ return new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = no; r.readAsDataURL(f); }); }
+function giftFileFor(who){ return who === "from" ? (SAMPLE.smpPdf || SAMPLE.smp) : (SAMPLE.cardPdf || SAMPLE.ins); }
+async function prepGiftLink(who){
+  const st = $("#lnkSt_" + who); if(!st || !apiUrl() || !SAMPLE) return;
+  const f = giftFileFor(who); if(!f) return;
+  const key = SAMPLE.g.id + ":" + who + ":" + f.name + ":" + f.size;
+  if(GLINKS[key]){ st.textContent = "✓ الرابط جاهز"; return; }
+  try{
+    const j = await post({action:"upload", name: f.name, mime: f.type || "application/pdf", data: await fileB64(f)});
+    if(!j.url) throw new Error("no url");
+    GLINKS[key] = j.url; store.set("nov_glinks", GLINKS);
+    const st2 = $("#lnkSt_" + who); if(st2) st2.textContent = "✓ الرابط جاهز";
+  }catch(e){
+    const st2 = $("#lnkSt_" + who); if(st2) st2.textContent = /unknown action/.test(String(e)) ? "⚠️ لازم تحديث كود قوقل شيت عشان الرابط يشتغل. استخدمي الزر اللي تحت مؤقتًا." : "⚠️ ما قدرت أجهز الرابط (تأكدي من النت). استخدمي الزر اللي تحت.";
+  }
+}
+function giftSendLink(who){
+  if(!SAMPLE) return; const g = SAMPLE.g, f = giftFileFor(who);
+  const url = f && GLINKS[g.id + ":" + who + ":" + f.name + ":" + f.size];
+  if(!url){ toast(apiUrl() ? "لحظة، الرابط يتجهز… جربي بعد ثواني" : "التطبيق مو مربوط بالشيت"); prepGiftLink(who); return; }
+  let ph = giftPhone(who === "from" ? g.from : g.to).replace(/\D/g, "");
+  if(ph.startsWith("05")) ph = "966" + ph.slice(1); else if(ph.startsWith("5") && ph.length === 9) ph = "966" + ph;
+  const text = who === "from" ? sampleMsg() + "\n\n📎 العينة:\n" + url : recipientMsg(g) + "\n\n🎁 افتحي هديتك من هنا:\n" + url;
+  window.open("https://wa.me/" + ph + "?text=" + encodeURIComponent(text), "_blank");
 }
 async function swapGiftFiles(){
   if(!SAMPLE) return; const id = SAMPLE.g.id, s0 = SAMPLE.upS, c0 = SAMPLE.upC;
