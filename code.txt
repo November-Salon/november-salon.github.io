@@ -75,7 +75,6 @@ function handle_(req) {
       syncMappedEvents_(cols);
       return { ok: true, cols: cols, gcal: calendarEvents_() };
     }
-    if (req.action === 'upload') return uploadFile_(req);
     if (MAPPED[req.col]) {
       if (req.action === 'upsert') { const it = mappedWrite_(ss, req.col, req.item); syncOne_(req.col, it); return { ok: true, item: it }; }
       if (req.action === 'bulk') { (req.items || []).forEach(function (it) { mappedWrite_(ss, req.col, it); }); return { ok: true }; }
@@ -453,19 +452,4 @@ function deleteEvent_(id) {
 function setup() {
   SpreadsheetApp.getActiveSpreadsheet().getName();
   CalendarApp.getDefaultCalendar().getName();
-  giftFolder_().getName();
-}
-
-/* ---------------- ملفات القيفت كارد (روابط قوقل درايف) ---------------- */
-const GIFT_FOLDER = 'نوفمبر - ملفات القيفت كارد';
-function giftFolder_() {
-  const it = DriveApp.getFoldersByName(GIFT_FOLDER);
-  return it.hasNext() ? it.next() : DriveApp.createFolder(GIFT_FOLDER);
-}
-function uploadFile_(req) {
-  if (!req.data) return { ok: false, error: 'no file' };
-  const blob = Utilities.newBlob(Utilities.base64Decode(req.data), req.mime || 'application/pdf', req.name || 'November.pdf');
-  const f = giftFolder_().createFile(blob);
-  f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-  return { ok: true, id: f.getId(), url: 'https://drive.google.com/file/d/' + f.getId() + '/view' };
 }
