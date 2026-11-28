@@ -803,14 +803,36 @@ async function cardSample(g){
 }
 const toBlob = (c, type="image/jpeg", q=.9) => new Promise(ok => c.toBlob(ok, type, q));
 async function shareFiles(files, text, title){
-  if(text) await copy(text).catch(()=>{});
+  if(text) copy(text).catch(()=>{});
   try{
-    if(navigator.canShare && navigator.canShare({files})){ await navigator.share({files, title}); return true; }
+    if(navigator.canShare && navigator.canShare({files})){
+      const data = text && navigator.canShare({files, text}) ? {files, text} : {files, title};
+      await navigator.share(data); return true;
+    }
   }catch(e){ if(e && e.name === "AbortError") return true; }
   files.forEach(f => { const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); });
   return false;
 }
 let SAMPLE = null;
+let JSPDF = null;
+function loadJsPDF(){
+  if(JSPDF) return JSPDF;
+  JSPDF = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "jspdf.min.js";
+    sc.onload = () => ok(window.jspdf.jsPDF); sc.onerror = () => { JSPDF = null; no(); }; document.head.appendChild(sc); });
+  return JSPDF;
+}
+async function makePdf(pages, name){
+  const J = await loadJsPDF();
+  let doc = null;
+  pages.forEach(im => {
+    const w = im.width, h = im.height, pw = 615, ph = Math.round(615 * h / w);
+    if(!doc) doc = new J({unit:"pt", format:[pw, ph], orientation: ph > pw ? "portrait" : "landscape"});
+    else doc.addPage([pw, ph], ph > pw ? "portrait" : "landscape");
+    const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d").drawImage(im, 0, 0);
+    doc.addImage(c.toDataURL("image/jpeg", .92), "JPEG", 0, 0, pw, ph);
+  });
+  return new File([doc.output("blob")], name, {type:"application/pdf"});
+}
 async function openSample(id){
   let g = DB.gifts.find(x => x.id === id); if(!g) return;
   if(!g.no){ g = {...g, no: nextGiftNo()}; upsert("gifts", g); }
@@ -819,17 +841,20 @@ async function openSample(id){
   try{
     const [smp, ins] = await Promise.all([cardSample(g), cardInside(g)]);
     const [k] = cardTpl(g.type);
+    const outImg = await loadImg("cards/" + k + "-out.jpg");
+    let smpPdf = null, cardPdf = null;
+    try{ [smpPdf, cardPdf] = await Promise.all([makePdf([smp], `عينة ${g.no}.pdf`), makePdf([outImg, ins], `Gift Card For ${g.to||""} ${g.no}.pdf`)]); }catch(e){}
     SAMPLE = {g, smp: new File([await toBlob(smp)], `عينة ${g.no}.jpg`, {type:"image/jpeg"}),
       ins: new File([await toBlob(ins)], `${g.no} من الداخل.jpg`, {type:"image/jpeg"}),
-      out: new File([await (await fetch("cards/" + k + "-out.jpg")).blob()], `${g.no} من الخارج.jpg`, {type:"image/jpeg"})};
+      out: new File([await (await fetch("cards/" + k + "-out.jpg")).blob()], `${g.no} من الخارج.jpg`, {type:"image/jpeg"}), smpPdf, cardPdf};
     $("#smpBox").outerHTML = `<img src="${URL.createObjectURL(SAMPLE.smp)}" style="width:100%;border-radius:14px;border:1px solid var(--line);margin-top:10px" alt="العينة">
       <label class="f">١. للي أهدت (${esc(g.from||"")}${giftPhone(g.from)?" · "+esc(giftPhone(g.from)):""})</label>
-      ${giftPhone(g.from)?`<button class="btn wa block" onclick="giftWa('from')">${I.wa} افتحي محادثتها والرسالة جاهزة</button>`:""}
-      <button class="btn ${giftPhone(g.from)?"soft":"wa"} block" onclick="sendSample()">🖼 أرسلي صورة العينة</button>
+      <button class="btn wa block" onclick="sendSample()">${I.wa} أرسلي العينة PDF + رسالتها</button>
+      ${giftPhone(g.from)?`<button class="btn ghost block" onclick="giftWa('from')">أو افتحي محادثتها (الرسالة بس)</button>`:""}
       <label class="f">٢. لصاحبة الهدية (${esc(g.to||"")}${giftPhone(g.to)?" · "+esc(giftPhone(g.to)):""})</label>
-      ${giftPhone(g.to)?`<button class="btn wa block" onclick="giftWa('to')">${I.wa} افتحي محادثتها والرسالة جاهزة</button>`:""}
-      <button class="btn ${giftPhone(g.to)?"soft":""} block" onclick="sendCard()">🎁 أرسلي صور البطاقة (من الخارج + من الداخل)</button>
-      <div class="meta" style="margin-top:8px">${(giftPhone(g.from)||giftPhone(g.to))?"زر الواتس يفتح محادثتها والرسالة مكتوبة. الصور ترسلينها بالزر اللي تحته وتختارين محادثتها.":"الرسالة تنسخ تلقائي، وبعد ما ترسلين الصور في الواتس الصقيها."} الرقم ينسحب من ملف العميلة بنفس الاسم.</div>`;
+      <button class="btn wa block" onclick="sendCard()">${I.wa} أرسلي القيفت كارد PDF + الرسالة</button>
+      ${giftPhone(g.to)?`<button class="btn ghost block" onclick="giftWa('to')">أو افتحي محادثتها (الرسالة بس)</button>`:""}
+      <div class="meta" style="margin-top:8px">اضغطي الزر ← واتساب ← اختاري محادثتها، ويروح الملف والرسالة مع بعض. إذا ما طلعت الرسالة، تراها منسوخة: الصقيها.</div>`;
   }catch(e){ const b = $("#smpBox"); if(b) b.textContent = "ما قدرت أجهز العينة، تأكدي من النت وجربي مرة ثانية."; }
 }
 function giftPhone(name){ const c = DB.clients.find(x => x.name === String(name||"").trim()); return c && c.phone ? String(c.phone) : ""; }
@@ -840,8 +865,8 @@ function giftWa(who){
   const text = who === "from" ? sampleMsg() : recipientMsg(g);
   window.open("https://wa.me/" + ph + "?text=" + encodeURIComponent(text), "_blank");
 }
-async function sendSample(){ if(!SAMPLE) return; const ok = await shareFiles([SAMPLE.smp], sampleMsg(), "عينة القيفت كارد"); toast(ok ? "رسالة العينة انسخت ✓ الصقيها بعد الصورة" : "انحفظت الصورة ✓"); }
-async function sendCard(){ if(!SAMPLE) return; const ok = await shareFiles([SAMPLE.out, SAMPLE.ins], recipientMsg(SAMPLE.g), "قيفت كارد نوفمبر"); toast(ok ? "الرسالة انسخت ✓ الصقيها بعد الصور" : "انحفظت الصور ✓"); }
+async function sendSample(){ if(!SAMPLE) return; const ok = await shareFiles([SAMPLE.smpPdf || SAMPLE.smp], sampleMsg(), "عينة القيفت كارد"); toast(ok ? "انرسلت ✓ (والرسالة منسوخة احتياط)" : "انحفظ الملف ✓"); }
+async function sendCard(){ if(!SAMPLE) return; const ok = await shareFiles(SAMPLE.cardPdf ? [SAMPLE.cardPdf] : [SAMPLE.out, SAMPLE.ins], recipientMsg(SAMPLE.g), "قيفت كارد نوفمبر"); toast(ok ? "انرسلت ✓ (والرسالة منسوخة احتياط)" : "انحفظ الملف ✓"); }
 
 /* الخدمات */
 const SVC_CATS = [["nails","الأظافر"],["massage","المساج"],["targeted","المساج الموضعي"],["packages","الباقات"],["occasions","المناسبات"]];
