@@ -830,9 +830,9 @@ async function giftFileGet(key){
 /* عينة القيفت كارد */
 /* ثيمات القيفت كارد (حسب تعليمات رنا) — كل المقاسات بنظام 819×1456 */
 const THEMES = {
-  "كلاسيك":["classic","#241A38","#8A4FD6"], "بيرثداي":["birthday","#3B1A54","#D4457F"], "عروسة":["bride","#5E2A38","#B98C56"],
+  "كلاسيك":["classic","#241A38","#8A4FD6"], "بيرثداي":["birthday","#3B1A54","#D4457F"], "عروسة":["bride","#5E2A38","#C9808C"],
   "يوم الأم":["mother","#3F2A5A","#8E62C0"], "تخرج":["grad","#1B2B5C","#B8902F"], "مولودة بنت":["girl","#7A3B55","#E07BA0"],
-  "مولود ولد":["boy","#2F4E75","#4F93D3"], "خطوبة":["engagement","#5A1A30","#B8893F"], "عيد":["eid","#4A1F5E","#E0357F"],
+  "مولود ولد":["boy","#2F4E75","#4F93D3"], "خطوبة":["engagement","#5A1A30","#C0394F"], "عيد":["eid","#4A1F5E","#E0357F"],
   "ترقية":["promotion","#6B2A42","#B76E79"], "وظيفة":["job","#2E3A8C","#F0527A"], "فلنتاين":["valentine","#6B1F2A","#CB1B35"],
   "صداقة":["friendship","#6B3A52","#E46B9B"], "بيت جديد":["home","#6B3320","#D9704E"], "شفاء مريض":["getwell","#2F5A22","#E8527A"],
   "رجوع من سفر":["welcome","#1F5A55","#F0705A"], "حج":["hajj","#5E4A22","#B8892E"], "عمرة":["umrah","#2F4E75","#C59A3A"],
@@ -842,12 +842,15 @@ THEMES["إعلان"] = THEMES["كلاسيك"];
 const CW = 819, CH = 1456, CS = 3;
 const CLASSIC_K = 819 / 1800;
 const LAYOUT = {
-  classic: {lineY:[1136,1252,1367,1482].map(v => v*CLASSIC_K), x0:[647,703,749,781].map(v => v*CLASSIC_K), x1:1146*CLASSIC_K,
+  classic: {lineY:[516.3,569,621.3,674], x0:[297,324,344,354], x1:521, cx:[408,421,432,437], baseY:[508,560,612,665],
     links:[[183,526,454,397],[214,322,395,440]]},
   themed: {lineY:[535,590,645,699], x0:[318,345,365,381], x1:568, cx:[435,448,458,466], baseY:[527,582,637,692],
-    links:[[150,560,520,520],[110,800,600,620]]}
+    links:[[151,399,519,749],[301,1298,220,70]]}
 };
-const cardTpl = type => { const t = THEMES[type] || THEMES["كلاسيك"]; return {key:t[0], ink:t[1], heart:t[2], L: t[0] === "classic" ? LAYOUT.classic : LAYOUT.themed}; };
+const LINKS_P1_LOW = {bride:[151,519,519,639], grad:[151,519,519,639]};
+const NO_BASE = ["valentine","friendship","car"];
+const cardTpl = type => { const t = THEMES[type] || THEMES["كلاسيك"]; const L = t[0] === "classic" ? LAYOUT.classic : {...LAYOUT.themed, links: LINKS_P1_LOW[t[0]] ? [LINKS_P1_LOW[t[0]], LAYOUT.themed.links[1]] : LAYOUT.themed.links};
+  return {key:t[0], ink:t[1], heart:t[2], L}; };
 let CARD_FONTS = null;
 function loadCardFonts(){
   if(CARD_FONTS) return CARD_FONTS;
@@ -915,29 +918,36 @@ async function cardSample(g){
   const T = cardTpl(g.type);
   await loadCardFonts();
   const [inside, outside] = await Promise.all([cardInside(g), loadImg("cards/" + T.key + "-out.jpg")]);
-  const PW = 595, PH = 842, S = 3, F = 'CardFree, FreeSerif, serif, "Apple Color Emoji", "Noto Color Emoji"';
+  const PW = 595, PH = 842, S = 3;
+  const AR_F = '"Geeza Pro", "Noto Naskh Arabic", CardFree, FreeSerif, serif, "Apple Color Emoji", "Noto Color Emoji"';
+  const EN_F = '"Times New Roman", Times, CardFree, FreeSerif, serif';
   const c = document.createElement("canvas"); c.width = PW*S; c.height = PH*S;
   const x = c.getContext("2d"); x.scale(S, S);
-  const oc = document.createElement("canvas"); oc.width = 4; oc.height = 4; oc.getContext("2d").drawImage(outside, 0, 0, 4, 4);
-  const px = oc.getContext("2d").getImageData(0, 0, 1, 1).data;
-  x.fillStyle = `rgb(${px[0]},${px[1]},${px[2]})`; x.fillRect(0, 0, PW, PH);
-  x.textAlign = "center"; x.direction = "rtl"; x.fillStyle = T.ink; x.font = `30px ${F}`; x.fillText("عينة", PW/2, 62);
-  const cw = 180, chh = 320, gap = 30, top = 86, lx = PW/2 - gap/2 - cw, rx = PW/2 + gap/2;
+  x.fillStyle = "#fff"; x.fillRect(0, 0, PW, PH);
+  rr(x, 50, 50, PW - 100, PH - 100, 16); x.strokeStyle = "#D2AA72"; x.lineWidth = .8; x.stroke();
+  x.textAlign = "center"; x.direction = "ltr"; x.fillStyle = "#261732";
+  x.font = `17px ${EN_F}`; x.letterSpacing = "6px"; x.fillText("NOVEMBER", PW/2 + 3, 92);
+  x.font = `6px ${EN_F}`; x.letterSpacing = "3.5px"; x.fillText("HOME SALON", PW/2 + 2, 108);
+  x.letterSpacing = "0px"; x.fillStyle = "#8B7566"; x.fillRect(PW/2 - 44, 115, 88, .5);
+  x.direction = "rtl"; x.fillStyle = "#261732"; x.font = `17px ${AR_F}`; x.fillText("عينة", PW/2, 143);
+  x.direction = "ltr"; x.font = `italic 9px ${EN_F}`; x.fillText("Sample", PW/2, 158);
+  const cw = 180, chh = 320, gap = 24, top = 172, lx = PW/2 - gap/2 - cw, rx = PW/2 + gap/2;
   [[lx, inside, "من الداخل", "بطاقتها باسمها مع الخدمة"], [rx, outside, "من الخارج", "تصلها هدية مقفلة"]].forEach(([X, im, lab, cap]) => {
-    x.drawImage(im, X, top, cw, chh);
-    x.strokeStyle = "#EBC9D3"; x.lineWidth = .6; x.strokeRect(X, top, cw, chh);
-    x.direction = "rtl"; x.textAlign = "center"; x.fillStyle = T.ink;
-    x.font = `16px ${F}`; x.fillText(lab, X + cw/2, top + chh + 24);
-    x.font = `12px ${F}`; x.fillText(cap, X + cw/2, top + chh + 42);
+    x.save(); rr(x, X, top, cw, chh, 9); x.clip(); x.drawImage(im, X, top, cw, chh); x.restore();
+    rr(x, X, top, cw, chh, 9); x.strokeStyle = "#EBC9D3"; x.lineWidth = .6; x.stroke();
+    x.direction = "rtl"; x.textAlign = "center";
+    x.fillStyle = "#A39A95"; x.font = `8.5px ${AR_F}`; x.fillText(lab, X + cw/2, top + chh + 18);
+    x.fillStyle = "#261732"; x.font = `9px ${AR_F}`; x.fillText(cap, X + cw/2, top + chh + 40);
   });
-  const msg = recipientMsg(g);
-  x.font = `12.5px ${F}`; const lines = wrapRtl(x, msg, 400);
-  const by = top + chh + 66, lh = 19, bh = 30 + lines.length * lh + 14, bx = 85, bw = PW - 170;
-  x.strokeStyle = "#EBC9D3"; x.lineWidth = .6; rr(x, bx, by, bw, bh, 10); x.stroke();
-  x.textAlign = "right"; x.direction = "rtl"; x.fillStyle = T.ink;
-  x.font = `13px ${F}`; x.fillText("رسالة تصلها مع البطاقة:", bx + bw - 18, by + 24);
-  x.font = `12.5px ${F}`; lines.forEach((ln, i) => x.fillText(ln, bx + bw - 18, by + 30 + (i + 1) * lh));
-  x.direction = "ltr"; x.textAlign = "center"; x.font = `12px ${F}`; x.fillText("@relatedtonovember", PW/2, PH - 28);
+  x.font = `8.5px ${AR_F}`; x.direction = "rtl";
+  const lines = wrapRtl(x, recipientMsg(g), 300).filter(l => l.trim());
+  const bx = 112, bw = PW - 224, by = top + chh + 58, lh = 18.5, bh = 50 + lines.length * lh + 22;
+  rr(x, bx, by, bw, bh, 14); x.strokeStyle = "#E6D6B8"; x.lineWidth = .7; x.stroke();
+  const rxT = bx + bw - 24; x.textAlign = "right"; x.fillStyle = "#261732";
+  x.font = `8.5px ${AR_F}`; x.fillText("رسالة تصلها مع البطاقة:", rxT, by + 26);
+  const hw = x.measureText("رسالة تصلها مع البطاقة:").width; x.fillStyle = "#8B7566"; x.fillRect(rxT - hw, by + 32, hw, .5);
+  x.fillStyle = "#261732"; lines.forEach((ln, i) => x.fillText(ln, rxT, by + 52 + i * lh));
+  x.direction = "ltr"; x.textAlign = "center"; x.fillStyle = "#8B7566"; x.font = `italic 8px ${EN_F}`; x.fillText("@relatedtonovember", PW/2, PH - 66);
   return c;
 }
 const toBlob = (c, type="image/jpeg", q=.9) => new Promise(ok => c.toBlob(ok, type, q));
