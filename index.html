@@ -828,57 +828,73 @@ async function giftFileGet(key){
 }
 
 /* عينة القيفت كارد */
-const CARD_TPL = {"كلاسيك": ["classic", 1800, 3200, [[1136, 647, 1146], [1252, 703, 1146], [1367, 749, 1146], [1482, 781, 1146]], [[100, 289, 250, 218], [117, 177, 217, 242]]], "بيرثداي": ["birthday", 940, 1669, [[613, 345, 654], [676, 375, 654], [739, 398, 654], [802, 416, 654]]], "عروسة": ["bride", 940, 1669, [[613, 345, 654], [676, 375, 654], [739, 398, 654], [802, 416, 654]]], "يوم الأم": ["mother", 940, 1669, [[613, 345, 654], [676, 375, 654], [739, 398, 654], [802, 416, 654]]], "تخرج": ["grad", 940, 1669, [[613, 345, 654], [676, 375, 654], [739, 398, 654], [802, 416, 654]]], "مولودة بنت": ["girl", 940, 1669, [[613, 345, 654], [676, 375, 654], [739, 398, 654], [802, 416, 654]]], "مولود ولد": ["boy", 940, 1669, [[613, 345, 654], [676, 375, 654], [739, 398, 654], [802, 416, 654]]], "خطوبة": ["engagement", 940, 1669, [[613, 345, 654], [676, 375, 654], [739, 398, 654], [802, 416, 654]]], "عيد": ["eid", 940, 1669, [[613, 345, 654], [676, 375, 654], [739, 398, 654], [802, 416, 654]]], "ترقية": ["promotion", 940, 1669, [[613, 345, 654], [676, 375, 654], [739, 398, 654], [802, 416, 654]]], "وظيفة": ["job", 940, 1669, [[613, 345, 654], [676, 375, 654], [739, 398, 654], [802, 416, 654]]], "فلنتاين": ["valentine", 940, 1669, [[613, 345, 654], [676, 375, 654], [739, 398, 654], [802, 416, 654]]], "صداقة": ["friendship", 940, 1669, [[613, 345, 654], [676, 375, 654], [739, 398, 654], [802, 416, 654]]], "بيت جديد": ["home", 940, 1669, [[613, 345, 654], [676, 375, 654], [739, 398, 654], [802, 416, 654]]], "شفاء مريض": ["getwell", 940, 1669, [[613, 345, 654], [676, 375, 654], [739, 398, 654], [802, 416, 654]]], "رجوع من سفر": ["welcome", 940, 1669, [[613, 345, 654], [676, 375, 654], [739, 398, 654], [802, 416, 654]]], "حج": ["hajj", 940, 1669, [[613, 345, 654], [676, 375, 654], [739, 398, 654], [802, 416, 654]]], "عمرة": ["umrah", 940, 1669, [[613, 345, 654], [676, 375, 654], [739, 398, 654], [802, 416, 654]]], "سيارة جديدة": ["car", 940, 1669, [[613, 345, 654], [676, 375, 654], [739, 398, 654], [802, 416, 654]]]};
-CARD_TPL["إعلان"] = CARD_TPL["كلاسيك"];
-const cardTpl = type => CARD_TPL[type] || CARD_TPL["كلاسيك"];
+/* ثيمات القيفت كارد (حسب تعليمات رنا) — كل المقاسات بنظام 819×1456 */
+const THEMES = {
+  "كلاسيك":["classic","#241A38","#8A4FD6"], "بيرثداي":["birthday","#3B1A54","#D4457F"], "عروسة":["bride","#5E2A38","#B98C56"],
+  "يوم الأم":["mother","#3F2A5A","#8E62C0"], "تخرج":["grad","#1B2B5C","#B8902F"], "مولودة بنت":["girl","#7A3B55","#E07BA0"],
+  "مولود ولد":["boy","#2F4E75","#4F93D3"], "خطوبة":["engagement","#5A1A30","#B8893F"], "عيد":["eid","#4A1F5E","#E0357F"],
+  "ترقية":["promotion","#6B2A42","#B76E79"], "وظيفة":["job","#2E3A8C","#F0527A"], "فلنتاين":["valentine","#6B1F2A","#CB1B35"],
+  "صداقة":["friendship","#6B3A52","#E46B9B"], "بيت جديد":["home","#6B3320","#D9704E"], "شفاء مريض":["getwell","#2F5A22","#E8527A"],
+  "رجوع من سفر":["welcome","#1F5A55","#F0705A"], "حج":["hajj","#5E4A22","#B8892E"], "عمرة":["umrah","#2F4E75","#C59A3A"],
+  "سيارة جديدة":["car","#6B2A35","#E03E54"]
+};
+THEMES["إعلان"] = THEMES["كلاسيك"];
+const CW = 819, CH = 1456, CS = 3;
+const CLASSIC_K = 819 / 1800;
+const LAYOUT = {
+  classic: {lineY:[1136,1252,1367,1482].map(v => v*CLASSIC_K), x0:[647,703,749,781].map(v => v*CLASSIC_K), x1:1146*CLASSIC_K,
+    links:[[183,526,454,397],[214,322,395,440]]},
+  themed: {lineY:[535,590,645,699], x0:[318,345,365,381], x1:568, cx:[435,448,458,466], baseY:[527,582,637,692],
+    links:[[150,560,520,520],[110,800,600,620]]}
+};
+const cardTpl = type => { const t = THEMES[type] || THEMES["كلاسيك"]; return {key:t[0], ink:t[1], heart:t[2], L: t[0] === "classic" ? LAYOUT.classic : LAYOUT.themed}; };
+let CARD_FONTS = null;
+function loadCardFonts(){
+  if(CARD_FONTS) return CARD_FONTS;
+  const fs = [new FontFace("CardFree", "url(fonts/freeserif.woff2)")];
+  CARD_FONTS = Promise.all(fs.map(f => f.load().then(ff => document.fonts.add(ff)).catch(()=>{})));
+  return CARD_FONTS;
+}
+async function cardInside(g){
+  const T = cardTpl(g.type), L = T.L;
+  await loadCardFonts();
+  const img = await loadImg("cards/" + T.key + "-in.jpg");
+  const c = document.createElement("canvas"); c.width = CW*CS; c.height = CH*CS;
+  const x = c.getContext("2d"); x.imageSmoothingQuality = "high"; x.drawImage(img, 0, 0, c.width, c.height);
+  x.scale(CS, CS);
+  [g.to, g.from, g.service, g.no].forEach((v, i) => {
+    v = String(v || "").trim(); if(!v) return;
+    const room = (L.x1 - L.x0[i]) - 8;
+    const cx = L.cx ? L.cx[i] : (L.x0[i] + L.x1) / 2, base = L.baseY ? L.baseY[i] : L.lineY[i] - 8;
+    let size = 27, hs = 22;
+    const meas = () => { x.font = `${size}px CardFree, FreeSerif, serif`; const tw = x.measureText(v).width; let hw = 0;
+      if(i === 0){ x.font = `${hs}px CardFree, FreeSerif, serif`; hw = x.measureText(" ♥").width; } return [tw, hw]; };
+    let [tw, hw] = meas();
+    while(tw + hw > room && size > 14){ size--; hs = Math.max(12, Math.round(size * 22 / 27)); [tw, hw] = meas(); }
+    const left = cx - (tw + hw) / 2;
+    x.fillStyle = T.ink; x.textAlign = "left"; x.direction = i === 3 ? "ltr" : "rtl";
+    x.font = `${size}px CardFree, FreeSerif, serif`; x.textAlign = "right"; x.fillText(v, left + hw + tw, base);
+    if(i === 0){ x.fillStyle = T.heart; x.font = `${hs}px CardFree, FreeSerif, serif`; x.direction = "ltr"; x.textAlign = "left"; x.fillText("♥", left, base); }
+  });
+  return c;
+}
 function nextGiftNo(){
-  const max = Math.max(0, ...DB.gifts.map(g => { const m = String(g.no||"").match(/^NOV-(\d+)/); return m ? Number(m[1]) : 0; }));
+  const max = Math.max(146, ...DB.gifts.map(g => { const m = String(g.no||"").match(/^NOV-(\d+)/); return m ? Number(m[1]) : 0; }));
   return "NOV-" + String(max + 1).padStart(3, "0");
 }
 function loadImg(src){ return new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; }); }
 function rr(ctx, x, y, w, h, r){ ctx.beginPath(); ctx.moveTo(x+r, y); ctx.arcTo(x+w, y, x+w, y+h, r); ctx.arcTo(x+w, y+h, x, y+h, r); ctx.arcTo(x, y+h, x, y, r); ctx.arcTo(x, y, x+w, y, r); ctx.closePath(); }
 const giftSvcShort = sv => String(sv||"").replace(/\s*\(٦٠ د\)\s*/g, " ").replace(/\s+/g, " ").trim();
-let CARD_FONTS = null;
-function loadCardFonts(){
-  if(CARD_FONTS) return CARD_FONTS;
-  const fs = [new FontFace("CardNaskh", "url(fonts/naskh-ar.woff2)", {unicodeRange:"U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF,U+200C-200E"}),
-    new FontFace("CardNaskh", "url(fonts/naskh-lat.woff2)", {unicodeRange:"U+0000-00FF"}), new FontFace("CardSerif", "url(fonts/crimson.woff2)")];
-  CARD_FONTS = Promise.all(fs.map(f => f.load().then(ff => document.fonts.add(ff)).catch(()=>{})));
-  return CARD_FONTS;
+const AR2EN = {"ا":"a","أ":"a","إ":"e","آ":"a","ب":"b","ت":"t","ث":"th","ج":"j","ح":"h","خ":"kh","د":"d","ذ":"th","ر":"r","ز":"z","س":"s","ش":"sh","ص":"s","ض":"d","ط":"t","ظ":"z","ع":"a","غ":"gh","ف":"f","ق":"q","ك":"k","ل":"l","م":"m","ن":"n","ه":"h","ة":"a","و":"o","ي":"i","ى":"a","ئ":"e","ؤ":"o","ء":""," ":" "};
+const EN_NAMES = {"رهف":"Rahaf","رنا":"Rana","امال":"Amal","آمال":"Amal","أمل":"Amal","امل":"Amal","سارة":"Sarah","ساره":"Sarah","نورة":"Noura","نوره":"Noura","العنود":"Alanoud","مها":"Maha","ريم":"Reem","هيفاء":"Haifa","لمى":"Lama","دانة":"Dana","دانه":"Dana","ديمة":"Deema","ديمه":"Deema","غادة":"Ghada","سحر":"Sahar","سميرة":"Samira","منيرة":"Munira","شهد":"Shahad","جود":"Joud","ريما":"Rima","ريماس":"Remas","لين":"Leen","ياسمين":"Yasmin","فاطمة":"Fatimah","مريم":"Maryam","هند":"Hind","نوف":"Nouf","عبير":"Abeer","أريج":"Areej","اريج":"Areej","بشاير":"Bashayer","تغريد":"Taghreed","وعد":"Waad","رغد":"Raghad","روان":"Rawan","حصة":"Hessa","الجوهرة":"Aljohara","لولوة":"Lulwa","منى":"Mona"};
+function enName(ar){
+  ar = String(ar||"").trim(); const saved = store.get("nov_en_names", {});
+  if(saved[ar]) return saved[ar];
+  return ar.split(/\s+/).map(w => EN_NAMES[w] || (w[0] === "و" && EN_NAMES[w.slice(1)] ? "& " + EN_NAMES[w.slice(1)] : "") || (w => { const t = [...w].map(ch => AR2EN[ch] ?? ch).join(""); return t.charAt(0).toUpperCase() + t.slice(1); })(w)).join(" ");
 }
-function drawHeart(x, cx, cy, s, color){
-  x.save(); x.fillStyle = color; x.beginPath();
-  x.moveTo(cx, cy + s*0.42);
-  x.bezierCurveTo(cx - s*0.62, cy, cx - s*0.55, cy - s*0.5, cx - s*0.26, cy - s*0.5);
-  x.bezierCurveTo(cx - s*0.08, cy - s*0.5, cx, cy - s*0.36, cx, cy - s*0.26);
-  x.bezierCurveTo(cx, cy - s*0.36, cx + s*0.08, cy - s*0.5, cx + s*0.26, cy - s*0.5);
-  x.bezierCurveTo(cx + s*0.55, cy - s*0.5, cx + s*0.62, cy, cx, cy + s*0.42);
-  x.fill(); x.restore();
-}
-async function cardInside(g){
-  const [k, W0, H0, lines] = cardTpl(g.type);
-  await loadCardFonts();
-  const img = await loadImg("cards/" + k + "-in.jpg");
-  const S = 1800 / W0, W = 1800, H = Math.round(H0 * S);
-  const c = document.createElement("canvas"); c.width = W; c.height = H;
-  const x = c.getContext("2d"); x.imageSmoothingQuality = "high"; x.drawImage(img, 0, 0, W, H);
-  const INK = "#261732", vals = [g.to, g.from, g.service, g.no], sizes = [66, 66, 40, 70];
-  vals.forEach((v, i) => {
-    v = String(v || "").trim(); if(!v) return;
-    const y = lines[i][0] * S, x0 = lines[i][1] * S, x1 = lines[i][2] * S, room = (x1 - x0) - 24;
-    const fam = i === 3 ? "CardSerif, Georgia, serif" : "CardNaskh, serif";
-    let size = sizes[i]; x.font = `400 ${size}px ${fam}`;
-    const heart = i === 0 ? size * 0.62 : 0, gap = i === 0 ? size * 0.22 : 0;
-    while(x.measureText(v).width + heart + gap > room && size > 22){ size--; x.font = `400 ${size}px ${fam}`; }
-    const tw = x.measureText(v).width, h2 = i === 0 ? size * 0.62 : 0, g2 = i === 0 ? size * 0.22 : 0;
-    const total = tw + h2 + g2, cx = (x0 + x1) / 2, base = y - (i === 2 ? 14 : 18);
-    x.fillStyle = INK; x.textAlign = "right"; x.direction = i === 3 ? "ltr" : "rtl";
-    x.fillText(v, cx + total / 2, base);
-    if(i === 0) drawHeart(x, cx - total / 2 + h2 / 2, base - size * 0.3, h2, "#8A4DC6");
-  });
-  return c;
-}
-const giftPdfName = g => `Gift Card For ${String(g.to||"").trim()}✨.pdf`;
+function setEnName(ar, en){ const m = store.get("nov_en_names", {}); m[String(ar||"").trim()] = String(en||"").trim(); store.set("nov_en_names", m);
+  if(SAMPLE && SAMPLE.cardPdf && !SAMPLE.upC) SAMPLE.cardPdf = new File([SAMPLE.cardPdf], giftPdfName(SAMPLE.g), {type:"application/pdf"}); toast("انحفظ ✓"); }
+const giftPdfName = g => `Gift Card For ${enName(g.to)}🎁✨.pdf`;
 function recipientMsg(g){
   const t = (DB.messages.find(m => m.title === "رسالة مع القيفت كارد") || {}).text || "";
   return g.to ? t.replace("مساء الخير", "مساء الخير " + g.to) : t;
@@ -896,39 +912,32 @@ function wrapRtl(x, text, maxW){
   return out;
 }
 async function cardSample(g){
-  const [k, W0, H0] = cardTpl(g.type);
-  const [inside, outside] = await Promise.all([cardInside(g), loadImg("cards/" + k + "-out.jpg")]);
-  await document.fonts.load('400 44px "Amiri"').catch(()=>{});
-  const W = 1654, iw = 640, ih = Math.round(iw * H0 / W0);
-  const m = document.createElement("canvas").getContext("2d");
-  await loadCardFonts(); const logo = await loadImg("cards/logo-hd.jpg").catch(() => null);
-  m.font = '400 32px CardNaskh, serif'; m.direction = "rtl";
-  const body = wrapRtl(m, recipientMsg(g), 1150);
-  const boxY = 415 + ih + 210, boxH = 120 + body.length * 58 + 40;
-  const H = boxY + boxH + 190;
-  const c = document.createElement("canvas"); c.width = W; c.height = H;
-  const x = c.getContext("2d");
-  x.fillStyle = "#E8D9C6"; x.fillRect(0, 0, W, H);
-  x.textAlign = "center";
-  if(logo) x.drawImage(logo, W/2 - 140, 40, 280, 263);
-  x.direction = "rtl"; x.fillStyle = "#261732"; x.font = '400 44px CardNaskh, serif'; x.fillText("عينة", W/2, 345);
-  x.direction = "ltr"; x.fillStyle = "#8B7566"; x.font = 'italic 400 28px CardSerif, Georgia, serif'; x.fillText("Sample", W/2, 385);
-  const pos = [[W/2 + 60, outside, "من الخارج", "تصلها هدية مقفلة"], [W/2 - 60 - iw, inside, "من الداخل", "بطاقتها باسمها مع الخدمة"]];
-  pos.forEach(([px, im, lab, cap]) => {
-    x.save(); x.shadowColor = "rgba(38,23,50,.12)"; x.shadowBlur = 24; x.shadowOffsetY = 8;
-    rr(x, px, 415, iw, ih, 26); x.fillStyle = "#fff"; x.fill(); x.restore();
-    x.save(); rr(x, px, 415, iw, ih, 26); x.clip(); x.drawImage(im, px, 415, iw, ih); x.restore();
-    rr(x, px + iw/2 - 125, 415 + ih + 22, 250, 64, 32); x.fillStyle = "#261732"; x.fill();
-    x.direction = "rtl"; x.textAlign = "center"; x.fillStyle = "#fff"; x.font = '400 30px CardNaskh, serif'; x.fillText(lab, px + iw/2, 415 + ih + 64);
-    x.fillStyle = "#8B7566"; x.font = '400 28px CardNaskh, serif'; x.fillText(cap, px + iw/2, 415 + ih + 132);
+  const T = cardTpl(g.type);
+  await loadCardFonts();
+  const [inside, outside] = await Promise.all([cardInside(g), loadImg("cards/" + T.key + "-out.jpg")]);
+  const PW = 595, PH = 842, S = 3, F = 'CardFree, FreeSerif, serif, "Apple Color Emoji", "Noto Color Emoji"';
+  const c = document.createElement("canvas"); c.width = PW*S; c.height = PH*S;
+  const x = c.getContext("2d"); x.scale(S, S);
+  const oc = document.createElement("canvas"); oc.width = 4; oc.height = 4; oc.getContext("2d").drawImage(outside, 0, 0, 4, 4);
+  const px = oc.getContext("2d").getImageData(0, 0, 1, 1).data;
+  x.fillStyle = `rgb(${px[0]},${px[1]},${px[2]})`; x.fillRect(0, 0, PW, PH);
+  x.textAlign = "center"; x.direction = "rtl"; x.fillStyle = T.ink; x.font = `30px ${F}`; x.fillText("عينة", PW/2, 62);
+  const cw = 180, chh = 320, gap = 30, top = 86, lx = PW/2 - gap/2 - cw, rx = PW/2 + gap/2;
+  [[lx, inside, "من الداخل", "بطاقتها باسمها مع الخدمة"], [rx, outside, "من الخارج", "تصلها هدية مقفلة"]].forEach(([X, im, lab, cap]) => {
+    x.drawImage(im, X, top, cw, chh);
+    x.strokeStyle = "#EBC9D3"; x.lineWidth = .6; x.strokeRect(X, top, cw, chh);
+    x.direction = "rtl"; x.textAlign = "center"; x.fillStyle = T.ink;
+    x.font = `16px ${F}`; x.fillText(lab, X + cw/2, top + chh + 24);
+    x.font = `12px ${F}`; x.fillText(cap, X + cw/2, top + chh + 42);
   });
-  rr(x, 206, boxY, W - 412, boxH, 40); x.fillStyle = "#F5F1EB"; x.fill();
-  x.direction = "rtl"; x.textAlign = "right"; x.fillStyle = "#261732"; x.font = '400 32px CardNaskh, serif';
-  x.fillText("رسالة تصلها مع البطاقة:", W - 266, boxY + 70);
-  x.fillStyle = "#C8A26A"; x.fillRect(W - 266 - 330, boxY + 92, 330, 2);
-  x.fillStyle = "#261732"; x.font = '400 32px CardNaskh, serif';
-  body.forEach((ln, i) => x.fillText(ln, W - 266, boxY + 150 + i * 58));
-  x.direction = "ltr"; x.textAlign = "center"; x.fillStyle = "#261732"; x.font = 'italic 400 30px CardSerif, Georgia, serif'; x.fillText("@relatedtonovember", W/2, H - 90);
+  const msg = recipientMsg(g);
+  x.font = `12.5px ${F}`; const lines = wrapRtl(x, msg, 400);
+  const by = top + chh + 66, lh = 19, bh = 30 + lines.length * lh + 14, bx = 85, bw = PW - 170;
+  x.strokeStyle = "#EBC9D3"; x.lineWidth = .6; rr(x, bx, by, bw, bh, 10); x.stroke();
+  x.textAlign = "right"; x.direction = "rtl"; x.fillStyle = T.ink;
+  x.font = `13px ${F}`; x.fillText("رسالة تصلها مع البطاقة:", bx + bw - 18, by + 24);
+  x.font = `12.5px ${F}`; lines.forEach((ln, i) => x.fillText(ln, bx + bw - 18, by + 30 + (i + 1) * lh));
+  x.direction = "ltr"; x.textAlign = "center"; x.font = `12px ${F}`; x.fillText("@relatedtonovember", PW/2, PH - 28);
   return c;
 }
 const toBlob = (c, type="image/jpeg", q=.9) => new Promise(ok => c.toBlob(ok, type, q));
@@ -951,16 +960,16 @@ function loadJsPDF(){
     sc.onload = () => ok(window.jspdf.jsPDF); sc.onerror = () => { JSPDF = null; no(); }; document.head.appendChild(sc); });
   return JSPDF;
 }
-async function makePdf(pages, name, links){
+async function makePdf(pages, name, links, size){
   const J = await loadJsPDF();
   let doc = null;
   pages.forEach((im, pi) => {
-    const w = im.width, h = im.height, pw = links ? 450 : 615, ph = Math.round(pw * h / w);
+    const w = im.width, h = im.height, pw = size ? size[0] : links ? CW * .75 : 615, ph = size ? size[1] : links ? CH * .75 : Math.round(pw * h / w);
     if(!doc) doc = new J({unit:"pt", format:[pw, ph], orientation: ph > pw ? "portrait" : "landscape"});
     else doc.addPage([pw, ph], ph > pw ? "portrait" : "landscape");
     const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d").drawImage(im, 0, 0);
     doc.addImage(c.toDataURL("image/jpeg", .93), "JPEG", 0, 0, pw, ph);
-    if(links && links[pi]){ const [lx, ly, lw, lh] = links[pi]; doc.link(lx * pw / 450, ly * ph / 800, lw * pw / 450, lh * ph / 800, {pageNumber: pi === 0 ? 2 : 1}); }
+    if(links && links[pi]){ const [lx, ly, lw, lh] = links[pi]; doc.link(lx * .75, ly * .75, lw * .75, lh * .75, {pageNumber: pi === 0 ? 2 : 1}); }
   });
   if(links) doc.setProperties({title: "November Gift Card"});
   return new File([doc.output("blob")], name, {type:"application/pdf"});
@@ -969,13 +978,14 @@ async function openSample(id){
   let g = DB.gifts.find(x => x.id === id); if(!g) return;
   if(!g.no){ g = {...g, no: nextGiftNo()}; upsert("gifts", g); }
   openSheet(`<div class="row between"><h2>عينة القيفت كارد</h2><button class="btn sm" onclick="formGift('${g.id}')">${I.edit} تعديل</button></div><div class="meta">${esc(g.type||"كلاسيك")} · ${esc(g.no)} · من ${esc(g.from||"—")} إلى ${esc(g.to||"—")}</div>
+    <label class="f">اسمها بالإنقلش (لاسم الملف بس)</label><input class="inp" dir="ltr" value="${esc(enName(g.to))}" onchange="setEnName(${esc(JSON.stringify(g.to||""))}, this.value)">
     <div id="smpBox" class="empty" style="padding:30px">جاري تجهيز العينة…</div>`);
   try{
     const [smp, ins] = await Promise.all([cardSample(g), cardInside(g)]);
-    const [k] = cardTpl(g.type);
+    const k = cardTpl(g.type).key;
     const outImg = await loadImg("cards/" + k + "-out.jpg");
     let smpPdf = null, cardPdf = null;
-    try{ [smpPdf, cardPdf] = await Promise.all([makePdf([smp], `عينة ${g.no}.pdf`), makePdf([outImg, ins], giftPdfName(g), cardTpl(g.type)[4] || [[45, 200, 360, 400], [60, 150, 330, 330]])]); }catch(e){}
+    try{ [smpPdf, cardPdf] = await Promise.all([makePdf([smp], `عينة ${g.no}.pdf`, null, [595, 842]), makePdf([outImg, ins], giftPdfName(g), cardTpl(g.type).L.links)]); }catch(e){}
     SAMPLE = {g, smp: new File([await toBlob(smp)], `عينة ${g.no}.jpg`, {type:"image/jpeg"}),
       ins: new File([await toBlob(ins)], `${g.no} من الداخل.jpg`, {type:"image/jpeg"}),
       out: new File([await (await fetch("cards/" + k + "-out.jpg")).blob()], `${g.no} من الخارج.jpg`, {type:"image/jpeg"}), smpPdf, cardPdf};
