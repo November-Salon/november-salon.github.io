@@ -154,7 +154,7 @@ input.inp[type=date],input.inp[type=time]{-webkit-appearance:none;appearance:non
 .day.sel{background:var(--taupe);color:#fff}
 .day.sel span{color:#fff}.day.sel i{color:#fff}
 .statusbar{display:flex;gap:4px;margin-top:10px}
-.statusbar button{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:#fff;font-size:12.5px;color:var(--muted);padding:0 2px}
+.statusbar button{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:#fff;font-size:12px;line-height:1.25;color:var(--muted);padding:0 2px}
 .statusbar button.on{background:var(--taupe);border-color:var(--taupe);color:#fff}
 .statusbar button.past{background:var(--beige);color:var(--taupe);border-color:var(--beige)}
 </style>
@@ -412,7 +412,7 @@ const TABS = [
 ];
 let tab = store.get("nov_tab", "today");
 const sub = Object.assign({today:"cal", clients:"list", gifts:"valid", services:"nails", messages:"wa", content:"ig", influencers:"all"}, store.get("nov_sub2", {}));
-if(!["all","wait","booked","done","posted"].includes(sub.influencers)) sub.influencers = "all";
+if(!["all","reply","wait","booked","done","posted","cancel"].includes(sub.influencers)) sub.influencers = "all";
 let sheetOpen = false, clientQuery = "";
 function drawTabs(){
   $("#tabs").innerHTML = TABS.map(([k,l,svg]) => `<button data-tab="${k}" class="${tab===k?"on":""}">${svg}<span>${l}</span></button>`).join("");
@@ -1122,19 +1122,22 @@ function occCard(o){
 }
 
 /* المشاهير */
-const INF_ST = [["wait","بانتظار موعد","وافقت - بانتظار تحديد موعد"],["booked","موعد محدد","موعد محدد"],["done","بانتظار النشر","تمت الخدمة - بانتظار النشر"],["posted","نشرت ✓","تم النشر"]];
+const INF_ST = [["reply","بانتظار الرد","بانتظار الرد"],["wait","بانتظار موعد","وافقت - بانتظار تحديد موعد"],["booked","موعد محدد","موعد محدد"],["done","بانتظار النشر","تمت الخدمة - بانتظار النشر"],["posted","نشرت ✓","تم النشر"]];
+const INF_CANCEL = "تكنسلت / رفضت";
+const infCancelled = x => /رفض|كنسل|ملغ/.test(String(x.status||""));
 function infStatus(x){
   if(x.posted === "نعم") return "posted";
-  if(!x.date) return "wait";
+  if(infCancelled(x)) return "cancel";
+  if(!x.date) return String(x.status||"") === "بانتظار الرد" ? "reply" : "wait";
   return x.date <= today() ? "done" : "booked";
 }
 function vInfluencers(){
   const f = sub.influencers;
   const all = DB.influencers.slice().sort((a,b) => String(b.code).localeCompare(String(a.code), "en", {numeric:true}));
-  const counts = Object.fromEntries(INF_ST.map(([v]) => [v, all.filter(x => infStatus(x) === v).length]));
+  const counts = Object.fromEntries([...INF_ST, ["cancel"]].map(([v]) => [v, all.filter(x => infStatus(x) === v).length]));
   const list = f === "all" ? all : all.filter(x => infStatus(x) === f);
   let h = head("المشاهير", AR(all.length) + " مشهورة");
-  h += seg("influencers", [["all","الكل"], ...INF_ST.map(([v,l]) => [v, l + " " + AR(counts[v])])]);
+  h += seg("influencers", [["all","الكل"], ...INF_ST.map(([v,l]) => [v, l + " " + AR(counts[v])]), ["cancel", "تكنسلت / رفضت " + AR(counts.cancel)]]);
   h += list.map(x => {
     const st = infStatus(x), i = INF_ST.findIndex(s => s[0] === st);
     const after = afterText();
@@ -1144,12 +1147,13 @@ function vInfluencers(){
       <div class="meta">${esc(x.service||"")}${x.date?" · الموعد "+shortDate(x.date):""}${x.postDate?" · نشرت "+shortDate(x.postDate):""}</div>
       ${x.replied?`<div class="meta">💬 ${esc(x.replied)}</div>`:""}
       ${x.notes?`<p class="meta">${esc(x.notes)}</p>`:""}</div>${x.code?`<span class="tag">${esc(x.code)}</span>`:""}</div>
-      <div class="statusbar">${INF_ST.map(([v,l],j) => `<button class="${st===v?"on":j<i?"past":""}" onclick="infStep('${x.id}','${v}')">${l}</button>`).join("")}</div>
+      ${st==="cancel" ? `<div class="banner" style="margin-top:10px">✕ تكنسلت / رفضت</div>` : `<div class="statusbar">${INF_ST.map(([v,l],j) => `<button class="${st===v?"on":j<i?"past":""}" onclick="infStep('${x.id}','${v}')">${l}</button>`).join("")}</div>`}
       <div class="btns">
         ${x.phone?`<a class="btn sm wa" href="${waLink(x.phone, outreachText(x.id))}" target="_blank">${I.wa} رسالة التعاون</a>
           <a class="btn sm soft" href="${waLink(x.phone, after)}" target="_blank">${I.wa} بعد الموافقة</a>`:""}
         ${ttUrl?`<a class="btn sm ghost" href="${esc(ttUrl)}" target="_blank">${I.link} تيك توك</a>`:""}
         ${st==="done"||st==="booked"?`<button class="btn sm" onclick="infPosted('${x.id}')">${CHECK} نشرت</button>`:""}
+        ${st==="cancel" ? `<button class="btn sm soft" onclick="infStep('${x.id}','reply')">رجعيها بانتظار الرد</button>` : st!=="posted" ? `<button class="btn sm ghost" onclick="infStep('${x.id}','cancel')">✕ تكنسلت / رفضت</button>` : ""}
       </div></div>`;
   }).join("") || `<div class="empty">${all.length ? "ما فيه أحد بهالحالة." : "اضغطي + وأضيفي أول مشهورة.<br>(بعد ربط قوقل شيت تطلع لك كل المشاهير اللي عندكم)"}</div>`;
   return h;
@@ -1160,7 +1164,9 @@ function infPosted(id){ const x = DB.influencers.find(i => i.id === id); upsert(
 function infStep(id, v){
   const x = DB.influencers.find(i => i.id === id); if(!x) return;
   if(v === "posted") return infPosted(id);
-  if(v === "wait") return upsert("influencers", {...x, posted:"لا", postDate:"", date:"", status: INF_ST[0][2]});
+  if(v === "cancel"){ upsert("influencers", {...x, status: INF_CANCEL}); return toast("انحفظت: تكنسلت / رفضت"); }
+  if(v === "reply") return upsert("influencers", {...x, posted:"لا", postDate:"", date:"", status:"بانتظار الرد"});
+  if(v === "wait") return upsert("influencers", {...x, posted:"لا", postDate:"", date:"", status: INF_ST[1][2]});
   formInf(id); setTimeout(() => { const d = document.getElementById("f_date"); if(d){ d.focus(); } }, 300);
 }
 
@@ -1339,7 +1345,7 @@ function saveInf(id, quiet){
   const n = {...(DB.influencers.find(i => i.id === id)||{}), id: id || uid(), name, tiktok, phone:val("f_phone"), via:val("f_via"), service:val("f_service"),
     date:val("f_date"), posted:val("f_posted"), postDate:val("f_postDate"), replied:val("f_replied"), notes:val("f_notes")};
   if(n.posted === "نعم" && !n.postDate) n.postDate = today();
-  n.status = INF_ST.find(s => s[0] === infStatus(n))[2];
+  { const st = infStatus(n); if(st !== "cancel") n.status = INF_ST.find(s => s[0] === st)[2]; }
   upsert("influencers", n); closeSheet(); if(!quiet) toast("انحفظ ✓");
 }
 function formSettings(){
