@@ -186,7 +186,17 @@ const store = {
   get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
   set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
 };
-function apiUrl(){ return API_URL || store.get("nov_api", ""); }
+function apiCookie(){ const m = document.cookie.match(/(?:^|; )nov_api=([^;]+)/); try{ return m ? decodeURIComponent(m[1]) : ""; }catch(e){ return ""; } }
+function apiIdb(mode, val){ return new Promise(ok => { try{ const r = indexedDB.open("nov_keep", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv");
+  r.onsuccess = () => { try{ const tx = r.result.transaction("kv", mode ? "readwrite" : "readonly"), st = tx.objectStore("kv");
+    if(mode){ st.put(val, "api"); tx.oncomplete = () => ok(true); } else { const g = st.get("api"); g.onsuccess = () => ok(g.result || ""); g.onerror = () => ok(""); } }catch(e){ ok(""); } };
+  r.onerror = () => ok(""); }catch(e){ ok(""); } }); }
+function saveApi(u){ u = String(u||"").trim(); store.set("nov_api", u);
+  try{ document.cookie = "nov_api=" + encodeURIComponent(u) + "; max-age=31536000; path=/; SameSite=Lax; Secure"; }catch(e){}
+  apiIdb(true, u); try{ navigator.storage && navigator.storage.persist && navigator.storage.persist(); }catch(e){} }
+function apiUrl(){ return API_URL || store.get("nov_api", "") || apiCookie(); }
+(async function(){ if(store.get("nov_api","")){ saveApi(store.get("nov_api","")); return; }
+  const u = apiCookie() || await apiIdb(false); if(u){ saveApi(u); setTimeout(() => { try{ pull(); }catch(e){} }, 300); } })();
 
 /* ---------- البيانات الأساسية من ملفات نوفمبر ---------- */
 const SEED = {
@@ -1334,14 +1344,15 @@ function saveInf(id, quiet){
 }
 function formSettings(){
   openSheet(`<h2>الإعدادات</h2>
-    <div class="meta">${API_URL ? "التطبيق مربوط بقوقل شيت ✓" : "التطبيق للحين مو مربوط بقوقل شيت."}</div>
-    ${API_URL ? "" : F("set_api","رابط قوقل شيت (من خطوات الربط)", store.get("nov_api",""), "url", "https://script.google.com/macros/s/.../exec")}
-    <div class="btns">${API_URL ? "" : `<button class="btn" onclick="store.set('nov_api', val('set_api')); closeSheet(); pull(); toast('انحفظ ✓')">حفظ الرابط</button>`}
+    <div class="meta">${apiUrl() ? "التطبيق مربوط بقوقل شيت ✓" : "التطبيق للحين مو مربوط بقوقل شيت."}</div>
+    ${API_URL ? "" : F("set_api","رابط قوقل شيت (من خطوات الربط)", apiUrl(), "url", "https://script.google.com/macros/s/.../exec")}
+    ${API_URL ? "" : `<button class="btn soft block" style="margin-top:8px" onclick="navigator.clipboard.readText().then(t=>{$('#set_api').value=t.trim();}).catch(()=>toast('اضغطي مطولاً على الخانة واختاري لصق'))">📋 الصقي الرابط</button>`}
+    <div class="btns">${API_URL ? "" : `<button class="btn" onclick="saveApi(val('set_api')); closeSheet(); pull(); toast('انحفظ ✓')">حفظ الرابط</button>`}
     <button class="btn ghost" onclick="closeSheet(); pull(); toast('جاري التحديث…')">تحديث البيانات الحين</button></div>`);
 }
 
 /* ---------- تشغيل ---------- */
-(function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u)){ store.set("nov_api", u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
+(function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u)){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
 setInterval(() => { if(document.visibilityState === "visible" && !sheetOpen) pull(); }, 30000);
 document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible") pull(); });
