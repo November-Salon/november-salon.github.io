@@ -854,7 +854,9 @@ const cardTpl = type => { const t = THEMES[type] || THEMES["كلاسيك"]; cons
 let CARD_FONTS = null;
 function loadCardFonts(){
   if(CARD_FONTS) return CARD_FONTS;
-  const fs = [new FontFace("CardFree", "url(fonts/freeserif.woff2)")];
+  const fs = [new FontFace("CardFree", "url(fonts/freeserif.woff2)"),
+    new FontFace("SampleNaskh", "url(fonts/naskh-ar.woff2)", {unicodeRange:"U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF,U+200C-200F"}),
+    new FontFace("SampleNaskh", "url(fonts/naskh-lat.woff2)", {unicodeRange:"U+0000-00FF"})];
   CARD_FONTS = Promise.all(fs.map(f => f.load().then(ff => document.fonts.add(ff)).catch(()=>{})));
   return CARD_FONTS;
 }
@@ -889,7 +891,7 @@ function loadImg(src){ return new Promise((ok, no) => { const i = new Image(); i
 function rr(ctx, x, y, w, h, r){ ctx.beginPath(); ctx.moveTo(x+r, y); ctx.arcTo(x+w, y, x+w, y+h, r); ctx.arcTo(x+w, y+h, x, y+h, r); ctx.arcTo(x, y+h, x, y, r); ctx.arcTo(x, y, x+w, y, r); ctx.closePath(); }
 const giftSvcShort = sv => String(sv||"").replace(/\s*\(٦٠ د\)\s*/g, " ").replace(/\s+/g, " ").trim();
 const AR2EN = {"ا":"a","أ":"a","إ":"e","آ":"a","ب":"b","ت":"t","ث":"th","ج":"j","ح":"h","خ":"kh","د":"d","ذ":"th","ر":"r","ز":"z","س":"s","ش":"sh","ص":"s","ض":"d","ط":"t","ظ":"z","ع":"a","غ":"gh","ف":"f","ق":"q","ك":"k","ل":"l","م":"m","ن":"n","ه":"h","ة":"a","و":"o","ي":"i","ى":"a","ئ":"e","ؤ":"o","ء":""," ":" "};
-const EN_NAMES = {"رهف":"Rahaf","رنا":"Rana","امال":"Amal","آمال":"Amal","أمل":"Amal","امل":"Amal","سارة":"Sarah","ساره":"Sarah","نورة":"Noura","نوره":"Noura","العنود":"Alanoud","مها":"Maha","ريم":"Reem","هيفاء":"Haifa","لمى":"Lama","دانة":"Dana","دانه":"Dana","ديمة":"Deema","ديمه":"Deema","غادة":"Ghada","سحر":"Sahar","سميرة":"Samira","منيرة":"Munira","شهد":"Shahad","جود":"Joud","ريما":"Rima","ريماس":"Remas","لين":"Leen","ياسمين":"Yasmin","فاطمة":"Fatimah","مريم":"Maryam","هند":"Hind","نوف":"Nouf","عبير":"Abeer","أريج":"Areej","اريج":"Areej","بشاير":"Bashayer","تغريد":"Taghreed","وعد":"Waad","رغد":"Raghad","روان":"Rawan","حصة":"Hessa","الجوهرة":"Aljohara","لولوة":"Lulwa","منى":"Mona"};
+const EN_NAMES = {"رهف":"Rahaf","رنا":"Rana","امال":"Amal","آمال":"Amal","أمل":"Amal","امل":"Amal","سارة":"Sarah","ساره":"Sarah","نورة":"Noura","نوره":"Noura","العنود":"Alanoud","مها":"Maha","ريم":"Reem","هيفاء":"Haifa","لمى":"Lama","دانة":"Dana","دانه":"Dana","ديمة":"Deema","ديمه":"Deema","غادة":"Ghada","سحر":"Sahar","سميرة":"Samira","منيرة":"Munira","شهد":"Shahad","جود":"Joud","ريما":"Rima","ريماس":"Remas","لين":"Leen","ياسمين":"Yasmin","فاطمة":"Fatimah","مريم":"Maryam","هند":"Hind","نوف":"Nouf","عبير":"Abeer","أريج":"Areej","اريج":"Areej","بشاير":"Bashayer","تغريد":"Taghreed","وعد":"Waad","رغد":"Raghad","روان":"Rawan","حصة":"Hessa","الجوهرة":"Aljohara","لولوة":"Lulwa","منى":"Mona","هنا":"Hana","هناء":"Hanaa","سمية":"Sumayah","شريفة":"Sharifa","انتصار":"Entisar","هدى":"Huda","هيا":"Haya","لطيفة":"Latifa","أسماء":"Asma","اسماء":"Asma","ندى":"Nada","رزان":"Razan","جواهر":"Jawaher","عائشة":"Aisha","خلود":"Kholoud","مشاعل":"Mashael","البندري":"Albandari","العنود الزهير":"Alanoud"};
 function enName(ar){
   ar = String(ar||"").trim(); const saved = store.get("nov_en_names", {});
   if(saved[ar]) return saved[ar];
@@ -919,35 +921,36 @@ async function cardSample(g){
   await loadCardFonts();
   const [inside, outside] = await Promise.all([cardInside(g), loadImg("cards/" + T.key + "-out.jpg")]);
   const PW = 595, PH = 842, S = 3;
-  const AR_F = '"Geeza Pro", "Noto Naskh Arabic", CardFree, FreeSerif, serif, "Apple Color Emoji", "Noto Color Emoji"';
-  const EN_F = '"Times New Roman", Times, CardFree, FreeSerif, serif';
+  const AR_F = 'SampleNaskh, "Noto Naskh Arabic", "Geeza Pro", CardFree, serif, "Apple Color Emoji", "Noto Color Emoji"';
+  const EN_F = '"Times New Roman", Times, CardFree, serif';
   const c = document.createElement("canvas"); c.width = PW*S; c.height = PH*S;
   const x = c.getContext("2d"); x.scale(S, S);
-  x.fillStyle = "#fff"; x.fillRect(0, 0, PW, PH);
-  rr(x, 50, 50, PW - 100, PH - 100, 16); x.strokeStyle = "#D2AA72"; x.lineWidth = .8; x.stroke();
+  x.fillStyle = "#F5F1EA"; x.fillRect(0, 0, PW, PH);
+  rr(x, 17.4, 17.4, 560.2, 807, 22); x.strokeStyle = "#C8A26A"; x.lineWidth = .75; x.stroke();
   x.textAlign = "center"; x.direction = "ltr"; x.fillStyle = "#261732";
-  x.font = `17px ${EN_F}`; x.letterSpacing = "6px"; x.fillText("NOVEMBER", PW/2 + 3, 92);
-  x.font = `6px ${EN_F}`; x.letterSpacing = "3.5px"; x.fillText("HOME SALON", PW/2 + 2, 108);
-  x.letterSpacing = "0px"; x.fillStyle = "#8B7566"; x.fillRect(PW/2 - 44, 115, 88, .5);
-  x.direction = "rtl"; x.fillStyle = "#261732"; x.font = `17px ${AR_F}`; x.fillText("عينة", PW/2, 143);
-  x.direction = "ltr"; x.font = `italic 9px ${EN_F}`; x.fillText("Sample", PW/2, 158);
-  const cw = 180, chh = 320, gap = 24, top = 172, lx = PW/2 - gap/2 - cw, rx = PW/2 + gap/2;
-  [[lx, inside, "من الداخل", "بطاقتها باسمها مع الخدمة"], [rx, outside, "من الخارج", "تصلها هدية مقفلة"]].forEach(([X, im, lab, cap]) => {
-    x.save(); rr(x, X, top, cw, chh, 9); x.clip(); x.drawImage(im, X, top, cw, chh); x.restore();
-    rr(x, X, top, cw, chh, 9); x.strokeStyle = "#EBC9D3"; x.lineWidth = .6; x.stroke();
-    x.direction = "rtl"; x.textAlign = "center";
-    x.fillStyle = "#A39A95"; x.font = `8.5px ${AR_F}`; x.fillText(lab, X + cw/2, top + chh + 18);
-    x.fillStyle = "#261732"; x.font = `9px ${AR_F}`; x.fillText(cap, X + cw/2, top + chh + 40);
+  x.font = `16px ${EN_F}`; x.letterSpacing = "9.5px"; x.fillText("NOVEMBER", PW/2 + 4.75, 51.5);
+  x.fillStyle = "#8B7566"; x.font = `6.5px ${EN_F}`; x.letterSpacing = "5px"; x.fillText("HOME SALON", PW/2 + 2.5, 68.5);
+  x.letterSpacing = "0px"; x.fillStyle = "#C8A26A"; x.fillRect(251.5, 77.6, 92.5, .75);
+  x.direction = "rtl"; x.fillStyle = "#261732"; x.font = `17px ${AR_F}`; x.fillText("عينة", PW/2, 104);
+  x.direction = "ltr"; x.fillStyle = "#8B7566"; x.font = `italic 10px ${EN_F}`; x.fillText("Sample", PW/2, 125);
+  const cw = 179.75, chh = 320, top = 150;
+  [[105.75, inside, "من الداخل", "بطاقتها باسمها مع الخدمة"], [309.75, outside, "من الخارج", "تصلها هدية مقفلة"]].forEach(([X, im, lab, cap]) => {
+    x.save(); rr(x, X, top, cw, chh, 10); x.clip(); x.drawImage(im, X, top, cw, chh); x.restore();
+    rr(x, X, top, cw, chh, 10); x.strokeStyle = "#EBC9D3"; x.lineWidth = .6; x.stroke();
+    const mid = X + cw/2;
+    rr(x, mid - 45, 473.75, 90, 24.75, 12.4); x.fillStyle = "#261732"; x.fill();
+    x.direction = "rtl"; x.textAlign = "center"; x.fillStyle = "#fff"; x.font = `10px ${AR_F}`; x.fillText(lab, mid, 490);
+    x.fillStyle = "#4B3B55"; x.font = `9.5px ${AR_F}`; x.fillText(cap, mid, 518);
   });
-  x.font = `8.5px ${AR_F}`; x.direction = "rtl";
-  const lines = wrapRtl(x, recipientMsg(g), 300).filter(l => l.trim());
-  const bx = 112, bw = PW - 224, by = top + chh + 58, lh = 18.5, bh = 50 + lines.length * lh + 22;
-  rr(x, bx, by, bw, bh, 14); x.strokeStyle = "#E6D6B8"; x.lineWidth = .7; x.stroke();
-  const rxT = bx + bw - 24; x.textAlign = "right"; x.fillStyle = "#261732";
-  x.font = `8.5px ${AR_F}`; x.fillText("رسالة تصلها مع البطاقة:", rxT, by + 26);
-  const hw = x.measureText("رسالة تصلها مع البطاقة:").width; x.fillStyle = "#8B7566"; x.fillRect(rxT - hw, by + 32, hw, .5);
-  x.fillStyle = "#261732"; lines.forEach((ln, i) => x.fillText(ln, rxT, by + 52 + i * lh));
-  x.direction = "ltr"; x.textAlign = "center"; x.fillStyle = "#8B7566"; x.font = `italic 8px ${EN_F}`; x.fillText("@relatedtonovember", PW/2, PH - 66);
+  x.font = `9.5px ${AR_F}`; x.direction = "rtl";
+  const lines = wrapRtl(x, recipientMsg(g).split("\n").filter(l => !/^\s*نتمنى/.test(l)).join("\n"), 420).filter(l => l.trim());
+  const bx = 74.25, bw = 446.75, by = 539.25, bh = Math.max(221.75, 52 + lines.length * 20.3 + 40);
+  rr(x, bx, by, bw, bh, 20); x.fillStyle = "#fff"; x.fill(); x.strokeStyle = "#E3D3B5"; x.lineWidth = .75; x.stroke();
+  const rxT = 498; x.textAlign = "right"; x.fillStyle = "#261732";
+  x.fillText("رسالة تصلها مع البطاقة:", rxT, 563);
+  const hw = x.measureText("رسالة تصلها مع البطاقة:").width; x.fillStyle = "#C8A26A"; x.fillRect(rxT - hw, 574.4, hw, .75);
+  x.fillStyle = "#261732"; lines.forEach((ln, i) => x.fillText(ln, rxT, 591 + i * 20.3));
+  x.direction = "ltr"; x.textAlign = "center"; x.fillStyle = "#8B7566"; x.font = `italic 8px ${EN_F}`; x.fillText("@relatedtonovember", PW/2, 797);
   return c;
 }
 const toBlob = (c, type="image/jpeg", q=.9) => new Promise(ok => c.toBlob(ok, type, q));
