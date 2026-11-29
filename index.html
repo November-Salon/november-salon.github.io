@@ -284,7 +284,7 @@ occasions: [
  ["2027-11-26","الجمعة البيضاء","عروض نوفمبر"]
 ].map(([date,name,note],i)=>({id:"occ-"+i,date,name,note})),
 
-appointments:[], clients:[], content:[], ideas:[], influencers:[], gifts:[]
+appointments:[], clients:[], content:[], ideas:[], influencers:[], gifts:[], infmedia:[]
 };
 
 /* ---------- المخزن والمزامنة ---------- */
@@ -1197,6 +1197,7 @@ function vInfluencers(){
           <a class="btn sm soft" href="${waLink(x.phone, after)}" target="_blank">${I.wa} بعد الموافقة</a>`:""}
         ${ttUrl?`<a class="btn sm ghost" href="${esc(ttUrl)}" target="_blank">${I.link} تيك توك</a>`:""}
         ${st==="done"||st==="booked"?`<button class="btn sm" onclick="infPosted('${x.id}')">${CHECK} نشرت</button>`:""}
+        ${infPhotos(x.id) ? `<button class="btn sm" style="background:var(--green,#5E8B6A)" onclick="toggleInfPhotos('${x.id}')">📸 أرسلت الصور ✓</button>` : `<button class="btn sm ghost" onclick="toggleInfPhotos('${x.id}')">📸 أرسلت الصور؟</button>`}
         ${st==="cancel" ? `<button class="btn sm soft" onclick="infStep('${x.id}','reply')">رجعيها بانتظار الرد</button>` : st!=="posted" ? `<button class="btn sm ghost" onclick="infStep('${x.id}','cancel')">✕ تكنسلت / رفضت</button>` : ""}
       </div></div>`;
   }).join("") || `<div class="empty">${all.length ? "ما فيه أحد بهالحالة." : "اضغطي + وأضيفي أول مشهورة.<br>(بعد ربط قوقل شيت تطلع لك كل المشاهير اللي عندكم)"}</div>`;
@@ -1204,6 +1205,12 @@ function vInfluencers(){
 }
 function outreachText(id){ const x = DB.influencers.find(i => i.id === id); return ((DB.messages.find(m => m.title === "رسالة التواصل مع المشهورة") || {}).text || "").replace("[الاسم]", x ? x.name : ""); }
 function afterText(){ return (DB.messages.find(m => m.title === "بعد موافقة المشهورة") || {}).text || ""; }
+const infPhotos = id => { const m = DB.infmedia.find(r => r.id === id); return m && m.photos === "نعم" ? m : null; };
+function toggleInfPhotos(id){
+  const x = DB.influencers.find(i => i.id === id), on = !infPhotos(id);
+  upsert("infmedia", {id, name: x ? x.name : "", code: x ? x.code : "", photos: on ? "نعم" : "لا", date: on ? today() : ""});
+  toast(on ? "أرسلت الصور ✓ 💜" : "انشال ✓");
+}
 function infPosted(id){ const x = DB.influencers.find(i => i.id === id); upsert("influencers", {...x, posted:"نعم", postDate: x.postDate || today(), status:"تم النشر"}); toast("نشرت ✓ 💜"); }
 function infStep(id, v){
   const x = DB.influencers.find(i => i.id === id); if(!x) return;
