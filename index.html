@@ -1247,6 +1247,7 @@ function vInfluencers(){
           <a class="btn sm soft" href="${waLink(x.phone, after)}" target="_blank">${I.wa} بعد الموافقة</a>`:""}
         ${ttUrl?`<a class="btn sm ghost" href="${esc(ttUrl)}" target="_blank">${I.link} تيك توك</a>`:""}
         ${st==="done"||st==="booked"?`<button class="btn sm" onclick="infPosted('${jsq(x.id)}')">${CHECK} نشرت</button>`:""}
+        ${st!=="cancel"&&st!=="posted" ? `<button class="btn sm" onclick="quickInfAppt('${jsq(x.id)}')">📅 ${infAppt(x.id) ? "موعدها" : "حددي موعد"}</button>` : ""}
         ${infPhotos(x.id) ? `<button class="btn sm" style="background:var(--green,#5E8B6A)" onclick="toggleInfPhotos('${jsq(x.id)}')">📸 أرسلت الصور ✓</button>` : `<button class="btn sm ghost" onclick="toggleInfPhotos('${jsq(x.id)}')">📸 أرسلت الصور؟</button>`}
         ${st==="cancel" ? `<button class="btn sm soft" onclick="infStep('${jsq(x.id)}','reply')">رجعيها بانتظار الرد</button>` : st!=="posted" ? `<button class="btn sm ghost" onclick="infStep('${jsq(x.id)}','cancel')">✕ تكنسلت / رفضت</button>` : ""}
       </div></div>`;
@@ -1260,6 +1261,43 @@ function toggleInfPhotos(id){
   const x = DB.influencers.find(i => i.id === id), on = !infPhotos(id);
   upsert("infmedia", {id, name: x ? x.name : "", code: x ? x.code : "", photos: on ? "نعم" : "لا", date: on ? today() : ""});
   toast(on ? "أرسلت الصور ✓ 💜" : "انشال ✓");
+}
+const INF_SVCS = ["مساج ريلاكس","مساج سويدي","مساج ديب تيشو","مانيكير سبا"];
+const infAppt = id => DB.appointments.find(a => a.infId === id);
+let qa = {};
+function quickInfAppt(id){
+  const x = DB.influencers.find(i => i.id === id); if(!x) return;
+  const a = infAppt(id);
+  qa = {id, apptId: a ? a.id : "", date: a ? a.date : (x.date || today()), time: a ? a.time : "", svc: a ? String(a.service).replace(/^مشهورة: /,"") : (INF_SVCS.find(s => String(x.service||"").includes(s.split(" ").pop())) || "")};
+  drawQuickInf();
+}
+function drawQuickInf(){
+  const x = DB.influencers.find(i => i.id === qa.id);
+  const pick = (on, fn, label) => `<button class="btn sm ${on?"":"ghost"}" onclick="${fn}">${label}</button>`;
+  const days = [0,1,2,3,4,5,6].map(n => { const d = new Date(); d.setDate(d.getDate()+n); return d; }).filter(d => d.getDay() !== 0).slice(0,5);
+  const iso = d => d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  const times = ["14:00","15:00","16:00","17:00","18:00","19:00","20:00","21:00"];
+  openSheet(`<h2>موعد ${esc(x.name)} 💜</h2><div class="meta">تعاون مشاهير${x.code?" · "+esc(x.code):""} · ينضاف لمواعيد اليوم</div>
+    <label class="f">الخدمة</label><div class="btns">${INF_SVCS.map(v => pick(qa.svc===v, `qa.svc='${v}';drawQuickInf()`, v)).join("")}</div>
+    <label class="f">اليوم</label><div class="btns">${days.map((d,n) => pick(qa.date===iso(d), `qa.date='${iso(d)}';drawQuickInf()`, n===0&&iso(d)===today() ? "اليوم" : shortDate(iso(d)))).join("")}</div>
+    <input class="inp" type="date" style="margin-top:8px" value="${esc(qa.date)}" onchange="qa.date=this.value;drawQuickInf()">
+    <label class="f">الوقت</label><div class="btns">${times.map(t => pick(qa.time===t, `qa.time='${t}';drawQuickInf()`, niceTime(t))).join("")}</div>
+    <input class="inp" type="time" style="margin-top:8px" value="${esc(qa.time)}" onchange="qa.time=this.value;drawQuickInf()">
+    <div class="btns" style="margin-top:18px"><button class="btn" style="flex:2" onclick="saveQuickInf()">احفظي الموعد</button><button class="btn ghost" onclick="closeSheet()">إلغاء</button></div>
+    ${qa.apptId?`<button class="btn ghost block" style="margin-top:10px" onclick="closeSheet();formAppt('${jsq(qa.apptId)}')">تفاصيل أكثر (الحي، الجوال، ملاحظات)</button>`:""}`);
+}
+function saveQuickInf(){
+  const x = DB.influencers.find(i => i.id === qa.id); if(!x) return;
+  if(!qa.svc) return toast("اختاري الخدمة");
+  if(!qa.date) return toast("اختاري اليوم");
+  const old = qa.apptId ? DB.appointments.find(a => a.id === qa.apptId) : null;
+  const dur = /ديب|سويدي|ريلاكس/.test(qa.svc) ? "90" : "80";
+  upsert("appointments", {...(old||{}), id: old ? old.id : uid(), infId: x.id, client: x.name, clientId: (old && old.clientId) || "", date: qa.date, time: qa.time,
+    service: "مشهورة: " + qa.svc, duration: (old && old.duration) || dur, phone: (old && old.phone) || x.phone || "", area: (old && old.area) || "",
+    notes: (old && old.notes) || ("تعاون مشاهير" + (x.code ? " " + x.code : "") + " · هدية بدون مقابل"), done: (old && old.done) || "false", s_booked: (old && old.s_booked) || today()});
+  upsert("influencers", {...x, date: qa.date, service: qa.svc, status: qa.date <= today() ? INF_ST[3][2] : INF_ST[2][2]});
+  selDay = qa.date; calMonth = selDay.slice(0,7);
+  closeSheet(); toast(qa.date === today() ? "انضاف لمواعيد اليوم ✓ 💜" : "انحفظ الموعد ✓ 💜");
 }
 function infPosted(id){ const x = DB.influencers.find(i => i.id === id); upsert("influencers", {...x, posted:"نعم", postDate: x.postDate || today(), status:"تم النشر"}); toast("نشرت ✓ 💜"); }
 function infStep(id, v){
