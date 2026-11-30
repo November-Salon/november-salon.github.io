@@ -316,6 +316,8 @@ async function flush(){
       const cur = DB[op.col].find(x => x.id === op.patch.id);
       body = {action:"upsert", col:op.col, item: cur ? {...cur, ...op.patch} : op.item};
       if(op.col === "appointments") body.item.done = stepsDone(body.item) === STEPS.length ? "true" : "false";
+    }else if(op.action === "upsert" && op.col === "appointments" && op.item){
+      body = {...op, item: keepSteps("appointments", op.item, DB.appointments.find(x => x.id === op.item.id))};
     }
     let res;
     try{
@@ -346,6 +348,11 @@ function upsert(col, item, patchKeys){
 function remove(col, id){
   DB[col] = DB[col].filter(x => x.id !== id); saveLocal(); queue({action:"del", col, id}); render();
 }
+function keepSteps(col, item, cur){
+  if(col !== "appointments" || !cur) return item;
+  const n = {...item}; STEPS.forEach(([k]) => { if(!n[k] && cur[k]) n[k] = cur[k]; });
+  n.done = stepsDone(n) === STEPS.length ? "true" : "false"; return n;
+}
 function reapplyOutbox(){
   outbox.forEach(op => {
     if(!op.col || !DB[op.col]) return;
@@ -356,7 +363,7 @@ function reapplyOutbox(){
       if(i > -1){ DB[op.col][i] = {...DB[op.col][i], ...op.patch}; if(op.col === "appointments") DB[op.col][i].done = stepsDone(DB[op.col][i]) === STEPS.length ? "true" : "false"; }
       else if(op.item) DB[op.col].push(op.item);
     }
-    else { if(i > -1) DB[op.col][i] = op.item; else DB[op.col].push(op.item); }
+    else { if(i > -1) DB[op.col][i] = keepSteps(op.col, op.item, DB[op.col][i]); else DB[op.col].push(op.item); }
   });
 }
 async function pull(){
