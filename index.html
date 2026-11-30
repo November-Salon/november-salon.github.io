@@ -179,6 +179,8 @@ const API_URL = "";
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+/* نص آمن داخل onclick='...' (يمنع حقن كود من بيانات الشيت) */
+const jsq = s => esc(JSON.stringify(String(s ?? "")).slice(1, -1).replace(/'/g, "\\'"));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const isDone = v => v === true || v === "true" || v === "TRUE";
 const AR = n => String(n).replace(/\d/g, d => "٠١٢٣٤٥٦٧٨٩"[d]);
@@ -192,11 +194,11 @@ function apiIdb(mode, val){ return new Promise(ok => { try{ const r = indexedDB.
     if(mode){ st.put(val, "api"); tx.oncomplete = () => ok(true); } else { const g = st.get("api"); g.onsuccess = () => ok(g.result || ""); g.onerror = () => ok(""); } }catch(e){ ok(""); } };
   r.onerror = () => ok(""); }catch(e){ ok(""); } }); }
 function saveApi(u){ u = String(u||"").trim(); store.set("nov_api", u);
-  try{ document.cookie = "nov_api=" + encodeURIComponent(u) + "; max-age=31536000; path=/; SameSite=Lax; Secure"; }catch(e){}
+  try{ document.cookie = "nov_api=; max-age=0; path=/; SameSite=Lax; Secure"; }catch(e){}
   apiIdb(true, u); try{ navigator.storage && navigator.storage.persist && navigator.storage.persist(); }catch(e){} }
 function apiUrl(){ return API_URL || store.get("nov_api", "") || apiCookie(); }
 (async function(){ if(store.get("nov_api","")){ saveApi(store.get("nov_api","")); return; }
-  const u = apiCookie() || await apiIdb(false); if(u){ saveApi(u); setTimeout(() => { try{ pull(); }catch(e){} }, 300); } })();
+  const u = await apiIdb(false) || apiCookie(); if(u){ saveApi(u); setTimeout(() => { try{ pull(); }catch(e){} }, 300); } })();
 
 /* ---------- البيانات الأساسية من ملفات نوفمبر ---------- */
 const SEED = {
@@ -339,6 +341,11 @@ async function pull(){
     });
     if(j.gcal){ GCAL = j.gcal; store.set("nov_gcal", GCAL); }
     saveLocal(); setSync("ok");
+    if(seedNeeded.some(c => DB[c].length)){
+      const k = "nov_seed_ok_" + apiUrl(); let okUp = store.get(k, null);
+      if(okUp === null){ okUp = confirm("قوقل شيت المربوط فاضي.\nترفعين بيانات التطبيق المحفوظة على هالجهاز (العميلات، المواعيد، القيفت كارد) له؟\n\nإذا ما ربطتي شيت جديد بنفسك اضغطي «إلغاء»."); store.set(k, okUp); }
+      if(!okUp){ seedNeeded.length = 0; setSync("off"); }
+    }
     for(const c of seedNeeded){
       if(!DB[c].length) DB[c] = SEED[c].map(x=>({...x}));
       outbox.push({action:"bulk", col:c, items:DB[c]});
@@ -488,7 +495,7 @@ function vToday(){
   const pend = DB.appointments.filter(a => !a.date);
   if(pend.length){
     h += `<div class="section-title"><h2>⏳ بانتظار تحديد الموعد</h2><span class="meta">${AR(pend.length)}</span></div>`;
-    h += pend.map(a => `<div class="card clickable" style="padding:10px 14px" onclick="formAppt('${a.id}')">
+    h += pend.map(a => `<div class="card clickable" style="padding:10px 14px" onclick="formAppt('${jsq(a.id)}')">
       <div class="row between"><div><b>${esc(a.client)}</b> <span class="meta">${esc(a.service||"")}</span></div><span class="tag warn">حددي الوقت</span></div>
       ${a.notes?`<div class="meta">${esc(a.notes)}</div>`:""}</div>`).join("");
   }
@@ -498,7 +505,7 @@ function vToday(){
     h += `<div class="section-title"><h2>لا تنسين 💜</h2><span class="meta">مواعيد ناقصها خطوة</span></div>`;
     h += follow.map(a => {
       const miss = a.date < t ? [!a.s_closed && "قفل الطلب في Fresha", !a.s_review && "رسالة التقييم"].filter(Boolean).join(" و") : [!a.s_confirmed && "التأكيد", !a.s_location && "اللوكيشن"].filter(Boolean).join(" و");
-      return `<div class="card clickable" style="padding:10px 14px" onclick="selDay='${a.date}';calMonth='${a.date.slice(0,7)}';render()">
+      return `<div class="card clickable" style="padding:10px 14px" onclick="selDay='${jsq(a.date)}';calMonth='${jsq(a.date.slice(0,7))}';render()">
         <div class="row between"><div><b>${esc(a.client)}</b> <span class="meta">${shortDate(a.date)}</span></div><span class="tag warn">ناقص ${miss}</span></div></div>`;
     }).join("");
   }
@@ -538,8 +545,8 @@ function calendarGrid(){
 function moveMonth(n){ let [y, m] = calMonth.split("-").map(Number); m += n; if(m < 1){ m = 12; y--; } if(m > 12){ m = 1; y++; } calMonth = y + "-" + pad(m); render(); }
 function progress(done, total){ const p = total ? Math.round(done/total*100) : 0; return `<div class="row between meta"><span>خلصتي ${AR(done)} من ${AR(total)}</span><span>${p===100&&total?"كلها ✓ 💜":""}</span></div><div class="progress"><i style="width:${p}%"></i></div>`; }
 function checkRow(col, x){
-  return `<div class="check ${isDone(x.done)?"done":""}" onclick="toggleDone('${col}','${x.id}')"><span class="box">${CHECK}</span><span class="txt">${esc(x.text)}</span>
-  <button class="x" onclick="event.stopPropagation();editCheck('${col}','${x.id}')" aria-label="تعديل">${I.edit}</button></div>`;
+  return `<div class="check ${isDone(x.done)?"done":""}" onclick="toggleDone('${col}','${jsq(x.id)}')"><span class="box">${CHECK}</span><span class="txt">${esc(x.text)}</span>
+  <button class="x" onclick="event.stopPropagation();editCheck('${col}','${jsq(x.id)}')" aria-label="تعديل">${I.edit}</button></div>`;
 }
 function toggleDone(col, id){ const x = DB[col].find(i => i.id === id); if(!x) return; upsert(col, {...x, done: isDone(x.done) ? "false" : "true"}); if(navigator.vibrate) navigator.vibrate(10); }
 function resetChecks(col){ DB[col].filter(x => isDone(x.done)).forEach(x => upsert(col, {...x, done:"false"})); toast("تم ✓"); }
@@ -566,7 +573,7 @@ function apptCard(a){
   return `<div class="card">
     <div class="appt">
       <div class="time"><b>${a.time?niceTime(a.time).replace(/ [صم]$/,""):"--"}</b><span>${a.time?(Number(a.time.split(":")[0])>=12?"مساءً":"صباحًا"):""}</span></div>
-      <div class="grow clickable" onclick="formAppt('${a.id}')">
+      <div class="grow clickable" onclick="formAppt('${jsq(a.id)}')">
         <h3 style="font-size:19px">${esc(a.client||"عميلة")}</h3>
         <div class="meta">${esc(a.service||"")}${a.area?" · "+esc(a.area):""}</div>
         ${a.notes?`<div class="meta">📝 ${esc(a.notes)}</div>`:""}
@@ -577,7 +584,7 @@ function apptCard(a){
     <div class="progress" style="margin-top:12px"><i style="width:${done/STEPS.length*100}%"></i></div>
     ${STEPS.map(([k, label, tpl]) => {
       const m = tpl && DB.messages.find(x => x.title === tpl);
-      return `<div class="check ${a[k]?"done":""}" onclick="toggleStep('${a.id}','${k}')"><span class="box">${CHECK}</span>
+      return `<div class="check ${a[k]?"done":""}" onclick="toggleStep('${jsq(a.id)}','${k}')"><span class="box">${CHECK}</span>
         <span class="txt">${label}${a[k]?` <span class="meta" style="text-decoration:none;display:inline-block">· ${shortDate(a[k])}</span>`:""}</span>
         ${m && phone && !a[k] ? `<a class="btn sm wa" style="min-height:40px;padding:0 12px" onclick="event.stopPropagation()" href="${waLink(phone, fillTpl(m.text, a))}" target="_blank">${I.wa} أرسلي</a>` : ""}
       </div>`;
@@ -587,7 +594,7 @@ function apptCard(a){
 function gcalCard(g){
   return `<div class="card"><div class="row between"><div class="grow"><span class="tag violet">من قوقل كالندر</span>
     <h3 style="font-size:18px;margin-top:4px">${esc(g.title)}</h3><div class="meta">${g.allDay?"طول اليوم":niceTime(g.time)}</div></div></div>
-    ${g.allDay?"":`<div class="btns"><button class="btn sm soft" onclick="formAppt(null,null,{date:'${g.date}',time:'${g.time}',client:${esc(JSON.stringify(g.title))},eventId:'${esc(g.id)}'})">حوّليه لموعد بخطوات ✓</button></div>`}</div>`;
+    ${g.allDay?"":`<div class="btns"><button class="btn sm soft" onclick="formAppt(null,null,{date:'${jsq(g.date)}',time:'${jsq(g.time)}',client:${esc(JSON.stringify(g.title))},eventId:'${jsq(g.id)}'})">حوّليه لموعد بخطوات ✓</button></div>`}</div>`;
 }
 
 /* العميلات */
@@ -630,7 +637,7 @@ function clientList(list, m){
   return list.map(c => {
     const bd = c.birthday && Number(String(c.birthday).split("-")[1]) === m;
     const visits = DB.appointments.filter(a => a.clientId === c.id).length;
-    return `<div class="card clickable" onclick="showClient('${c.id}')"><div class="row between"><div class="grow"><h3>${esc(c.name)}</h3>
+    return `<div class="card clickable" onclick="showClient('${jsq(c.id)}')"><div class="row between"><div class="grow"><h3>${esc(c.name)}</h3>
       <div class="meta">${esc(c.area||"")}${c.phone?" · <bdi>"+esc(c.phone)+"</bdi>":""}${visits?" · "+AR(visits)+" زيارة":""}</div></div>
       ${bd?`<span class="tag gold">🎂 ميلادها هالشهر</span>`:""}${c.feedback?`<span class="tag warn">ملاحظة</span>`:""}</div>
       ${c.notes?`<p class="meta">${esc(c.notes)}</p>`:""}</div>`;
@@ -649,19 +656,19 @@ function showClient(id){
       ${c.location?`<a class="btn ghost" href="${esc(c.location)}" target="_blank">${I.pin} اللوكيشن</a>`:""}
     </div>
     ${c.phone?`<label class="f">أرسلي لها رسالة جاهزة</label>
-      <select class="inp" onchange="sendTpl('${c.id}', this.value); this.value=''">
+      <select class="inp" onchange="sendTpl('${jsq(c.id)}', this.value); this.value=''">
       <option value="">اختاري الرسالة…</option>${msgs.map(m => `<option value="${m.id}">${esc(m.title)}</option>`).join("")}</select>`:""}
     ${c.notes?`<label class="f">ملاحظاتها</label><div class="card"><p style="margin:0">${esc(c.notes)}</p></div>`:""}
     ${c.feedback?`<label class="f">ملاحظات وشكاوى</label><div class="card"><p style="margin:0">${esc(c.feedback)}</p></div>`:""}
     <label class="f">مواعيدها (${AR(appts.length)})</label>
-    ${appts.length ? appts.map(a => `<div class="card clickable" style="padding:10px 14px" onclick="formAppt('${a.id}')"><div class="row between"><b>${a.date ? niceDate(a.date) : "⏳ بدون موعد بعد"}${a.time ? " · " + niceTime(a.time) : ""}</b><span class="tag ${stepsDone(a)===STEPS.length?"ok":""}">${AR(stepsDone(a))}/${AR(STEPS.length)} ✓</span></div>
+    ${appts.length ? appts.map(a => `<div class="card clickable" style="padding:10px 14px" onclick="formAppt('${jsq(a.id)}')"><div class="row between"><b>${a.date ? niceDate(a.date) : "⏳ بدون موعد بعد"}${a.time ? " · " + niceTime(a.time) : ""}</b><span class="tag ${stepsDone(a)===STEPS.length?"ok":""}">${AR(stepsDone(a))}/${AR(STEPS.length)} ✓</span></div>
       <div class="meta">${esc(a.service||"")}${a.duration?" · "+esc(a.duration)+" د":""}${a.area?" · "+esc(a.area):""}</div>${a.notes?`<div class="meta">${esc(a.notes)}</div>`:""}</div>`).join("") : `<div class="meta">ما فيه زيارات مسجلة.</div>`}
     <label class="f">القيفت كارد (${AR(cGifts.length)})</label>
-    ${cGifts.length ? cGifts.map(g => `<div class="card clickable" style="padding:10px 14px" onclick="showGift('${g.id}')"><div class="row between"><div><b>${g.to===c.name?"مهداة لها":"أهدتها لـ "+esc(g.to)}</b> <span class="meta">${esc(g.type||"")}${g.no?" · "+esc(g.no):""}</span><div class="meta">${esc(g.service||"")}${g.part?` · <b>${giftLeft(g)}</b>`:""}</div></div>
+    ${cGifts.length ? cGifts.map(g => `<div class="card clickable" style="padding:10px 14px" onclick="showGift('${jsq(g.id)}')"><div class="row between"><div><b>${g.to===c.name?"مهداة لها":"أهدتها لـ "+esc(g.to)}</b> <span class="meta">${esc(g.type||"")}${g.no?" · "+esc(g.no):""}</span><div class="meta">${esc(g.service||"")}${g.part?` · <b>${giftLeft(g)}</b>`:""}</div></div>
       ${giftStateLabel(g)}</div></div>`).join("") : `<div class="meta">ما فيه قيفت كارد.</div>`}
-    <div class="btns"><button class="btn" onclick="formAppt(null,'${c.id}')">+ موعد جديد</button>
+    <div class="btns"><button class="btn" onclick="formAppt(null,'${jsq(c.id)}')">+ موعد جديد</button>
       <button class="btn soft" onclick="formGift(null,{to:${esc(JSON.stringify(c.name))},_src:'client'})">🎁 + قيفت كارد مهداة لها</button></div>
-    <div class="btns"><button class="btn ghost" onclick="formClient('${c.id}')">${I.edit} تعديل بياناتها</button></div>`);
+    <div class="btns"><button class="btn ghost" onclick="formClient('${jsq(c.id)}')">${I.edit} تعديل بياناتها</button></div>`);
 }
 
 function sendTpl(cid, mid){
@@ -680,7 +687,7 @@ async function shareFile(url, name, title){
 function fileCard(url, name, title, note){
   return `<div class="card beige"><h3 style="font-size:18px">📄 ${title}</h3><div class="meta">${note}</div>
     <div class="btns"><a class="btn sm wa" href="${waLink("", title.replace(" PDF","") + " 💜\n" + new URL(url, location.href.split("#")[0].split("?")[0]).href)}" target="_blank">${I.wa} أرسلي الرابط</a>
-    <button class="btn sm soft" onclick="shareFile('${url}','${name}','${title}')">📄 أرسلي الملف</button><a class="btn sm ghost" href="${url}" target="_blank">افتحيه</a></div></div>`;
+    <button class="btn sm soft" onclick="shareFile('${jsq(url)}','${jsq(name)}','${jsq(title)}')">📄 أرسلي الملف</button><a class="btn sm ghost" href="${url}" target="_blank">افتحيه</a></div></div>`;
 }
 
 /* القيفت كارد */
@@ -711,14 +718,14 @@ function giftCard(g){
     : st === "soon" ? `<span class="tag gold">باقي ${AR(n)} يوم</span>` : `<span class="tag">صالحة${exp?` · باقي ${AR(n)} يوم`:""}</span>`;
   const canUse = st === "valid" || st === "soon";
   const two = String(g.service||"").includes("/") && !g.part;
-  return `<div class="card"><div class="clickable" onclick="showGift('${g.id}')"><div class="row between"><div class="grow">
+  return `<div class="card"><div class="clickable" onclick="showGift('${jsq(g.id)}')"><div class="row between"><div class="grow">
       <h3>${esc(g.to||"—")}</h3><div class="meta">من: ${esc(g.from||"—")} · ${esc(g.type||"")}${g.no?` · <bdi>${esc(g.no)}</bdi>`:""}</div>
       <div class="meta">${esc(g.service||"")}${g.part?` · <b>${giftLeft(g)}</b>`:""}</div>
       <div class="meta">أُرسلت ${shortDate(g.sent)||"—"}${exp?` · تنتهي ${shortDate(exp)}`:""}${g.used?` · استُخدمت ${shortDate(g.used)}`:""}</div></div>
       <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">${tag}<span class="tag violet">${g._src==="client"?"مهداة من عميلة":"هدية من نوفمبر"}</span></div></div></div>
-    <div class="btns"><button class="btn sm wa" onclick="openSample('${g.id}')">${I.wa} إرسال</button><button class="btn sm soft" onclick="giftAppt('${g.id}')">📅 موعد</button><button class="btn sm ghost" onclick="formGift('${g.id}')">${I.edit} تعديل</button></div>
-    ${canUse?`<div class="btns"><button class="btn sm" onclick="useGift('${g.id}','')">${CHECK} استخدمتها${g.part?" كلها":""}</button>
-      ${!g.part?`<button class="btn sm soft" onclick="useGift('${g.id}','مساج')">باقي أظافر</button><button class="btn sm soft" onclick="useGift('${g.id}','أظافر')">باقي مساج</button>`:""}</div>`:""}
+    <div class="btns"><button class="btn sm wa" onclick="openSample('${jsq(g.id)}')">${I.wa} إرسال</button><button class="btn sm soft" onclick="giftAppt('${jsq(g.id)}')">📅 موعد</button><button class="btn sm ghost" onclick="formGift('${jsq(g.id)}')">${I.edit} تعديل</button></div>
+    ${canUse?`<div class="btns"><button class="btn sm" onclick="useGift('${jsq(g.id)}','')">${CHECK} استخدمتها${g.part?" كلها":""}</button>
+      ${!g.part?`<button class="btn sm soft" onclick="useGift('${jsq(g.id)}','مساج')">باقي أظافر</button><button class="btn sm soft" onclick="useGift('${jsq(g.id)}','أظافر')">باقي مساج</button>`:""}</div>`:""}
   </div>`;
 }
 function useGift(id, part){
@@ -759,12 +766,12 @@ function showGift(id){
       ${g.part ? row("الباقي", `<span style="color:var(--gold)">${giftLeft(g)}</span>`) : ""}
     </div>
     ${canUse ? `<label class="f">وش استخدمت؟</label>
-      <button class="btn block" onclick="useGift('${g.id}','')">${CHECK} استخدمتها كلها</button>
+      <button class="btn block" onclick="useGift('${jsq(g.id)}','')">${CHECK} استخدمتها كلها</button>
       ${!g.part ? `<div class="meta" style="margin-top:8px">أو استخدمت جزء بس:</div>
-      <div class="two"><button class="btn soft block" onclick="useGift('${g.id}','مساج')">باقي الأظافر</button>
-        <button class="btn soft block" onclick="useGift('${g.id}','أظافر')">باقي المساج</button></div>` : ""}` : ""}
-    ${g.used ? `<button class="btn ghost block" onclick="unuseGift('${g.id}')">↩︎ رجعيها صالحة (لو انضغطت بالغلط)</button>` : ""}
-    <div class="btns"><button class="btn wa" onclick="openSample('${g.id}')">${I.wa} إرسال</button><button class="btn soft" onclick="giftAppt('${g.id}')">📅 موعد</button><button class="btn ghost" onclick="formGift('${g.id}')">${I.edit} تعديل</button></div></div>`);
+      <div class="two"><button class="btn soft block" onclick="useGift('${jsq(g.id)}','مساج')">باقي الأظافر</button>
+        <button class="btn soft block" onclick="useGift('${jsq(g.id)}','أظافر')">باقي المساج</button></div>` : ""}` : ""}
+    ${g.used ? `<button class="btn ghost block" onclick="unuseGift('${jsq(g.id)}')">↩︎ رجعيها صالحة (لو انضغطت بالغلط)</button>` : ""}
+    <div class="btns"><button class="btn wa" onclick="openSample('${jsq(g.id)}')">${I.wa} إرسال</button><button class="btn soft" onclick="giftAppt('${jsq(g.id)}')">📅 موعد</button><button class="btn ghost" onclick="formGift('${jsq(g.id)}')">${I.edit} تعديل</button></div></div>`);
 }
 function formGift(id, preset){
   const g = DB.gifts.find(x => x.id === id) || {_src:"november", type:"كلاسيك", sent: today(), ...(preset||{})};
@@ -992,7 +999,7 @@ async function makePdf(pages, name, links, size){
 async function openSample(id){
   let g = DB.gifts.find(x => x.id === id); if(!g) return;
   if(!g.no){ g = {...g, no: nextGiftNo()}; upsert("gifts", g); }
-  openSheet(`<div class="row between"><h2>عينة القيفت كارد</h2><button class="btn sm" onclick="formGift('${g.id}')">${I.edit} تعديل</button></div><div class="meta">${esc(g.type||"كلاسيك")} · ${esc(g.no)} · من ${esc(g.from||"—")} إلى ${esc(g.to||"—")}</div>
+  openSheet(`<div class="row between"><h2>عينة القيفت كارد</h2><button class="btn sm" onclick="formGift('${jsq(g.id)}')">${I.edit} تعديل</button></div><div class="meta">${esc(g.type||"كلاسيك")} · ${esc(g.no)} · من ${esc(g.from||"—")} إلى ${esc(g.to||"—")}</div>
     <label class="f">اسمها بالإنقلش (لاسم الملف بس)</label><input class="inp" dir="ltr" value="${esc(enName(g.to))}" onchange="setEnName(${esc(JSON.stringify(g.to||""))}, this.value)">
     <div id="smpBox" class="empty" style="padding:30px">جاري تجهيز العينة…</div>`);
   try{
@@ -1090,7 +1097,7 @@ function vServices(){
     else if(s.price2) pr = `<span class="price">${unit[0]} <b>${AR(s.price)}</b></span><span class="price">${unit[1]} <b>${AR(s.price2)}</b></span>`;
     else pr = `<span class="price"><b>${AR(s.price)}</b> ريال</span>`;
     return `<div class="card"><div class="row between"><div class="grow"><h3>${esc(s.name)}</h3>${s.en?`<div class="en">${esc(s.en)}</div>`:""}</div>
-      <button class="iconbtn" onclick="formService(DB.services.find(x=>x.id==='${s.id}'))" aria-label="تعديل">${I.edit}</button></div>
+      <button class="iconbtn" onclick="formService(DB.services.find(x=>x.id==='${jsq(s.id)}'))" aria-label="تعديل">${I.edit}</button></div>
       ${s.desc?`<p class="meta">${esc(s.desc)}</p>`:""}<div class="prices">${pr}</div></div>`;
   }).join("") || `<div class="empty">ما فيه خدمات هنا.</div>`;
   return h;
@@ -1106,9 +1113,9 @@ function vMessages(){
   h += `<button class="btn soft block" style="margin-bottom:10px" onclick="formAppt(null,null,{date:''})">📅 + موعد جديد</button>`;
   if(cat === "gift") h += fileCard("gift-cards.pdf", "November-Gift-Cards.pdf", "ملف القيفت كارد PDF", "ترسلينه مع رسالة طلب بيانات القيفت كارد");
   h += list.map(m => `<div class="card"><div class="row between"><h3 class="grow">${esc(m.title)}</h3>
-      <button class="iconbtn" onclick="formMessage(DB.messages.find(x=>x.id==='${m.id}'))" aria-label="تعديل">${I.edit}</button></div>
+      <button class="iconbtn" onclick="formMessage(DB.messages.find(x=>x.id==='${jsq(m.id)}'))" aria-label="تعديل">${I.edit}</button></div>
       <p class="msgtext clickable" onclick="this.classList.toggle('open')">${esc(m.text)}</p>
-      <div class="btns"><button class="btn sm" onclick="copy(DB.messages.find(x=>x.id==='${m.id}').text)">${I.copy} نسخ</button>
+      <div class="btns"><button class="btn sm" onclick="copy(DB.messages.find(x=>x.id==='${jsq(m.id)}').text)">${I.copy} نسخ</button>
       <a class="btn sm wa" href="${waLink("", m.text)}" target="_blank">${I.wa} واتساب</a></div></div>`).join("")
     || `<div class="empty">ما فيه رسائل هنا. اضغطي + وأضيفي.</div>`;
   return h;
@@ -1130,10 +1137,10 @@ function vContent(){
     const list = DB.ideas.slice().reverse();
     h += list.map(i => `<div class="card"><div class="row between"><div class="grow"><h3 style="font-size:18px">${esc(i.text)}</h3>
         ${i.note?`<p class="meta">${esc(i.note)}</p>`:""}</div>
-        <button class="iconbtn" onclick="formIdea('${i.id}')" aria-label="تعديل">${I.edit}</button></div>
+        <button class="iconbtn" onclick="formIdea('${jsq(i.id)}')" aria-label="تعديل">${I.edit}</button></div>
         <div class="btns">${i.link?`<a class="btn sm ghost" href="${esc(i.link)}" target="_blank">${I.link} افتحي الرابط</a>`:""}
-        <button class="btn sm soft" onclick="ideaToPost('${i.id}','ig')">انقليها لانستقرام</button>
-        <button class="btn sm soft" onclick="ideaToPost('${i.id}','tt')">انقليها لتيك توك</button></div></div>`).join("")
+        <button class="btn sm soft" onclick="ideaToPost('${jsq(i.id)}','ig')">انقليها لانستقرام</button>
+        <button class="btn sm soft" onclick="ideaToPost('${jsq(i.id)}','tt')">انقليها لتيك توك</button></div></div>`).join("")
       || `<div class="empty">أي فكرة أو ترند يعجبك، اضغطي + واحفظيه هنا برابطه.</div>`;
   } else {
     const list = DB.occasions.slice().sort((a,b) => String(a.date).localeCompare(String(b.date)));
@@ -1146,11 +1153,11 @@ function vContent(){
 }
 function postCard(p){
   const i = POST_ST.findIndex(s => s[0] === p.status);
-  return `<div class="card"><div class="row between"><div class="grow clickable" onclick="formPost(DB.content.find(x=>x.id==='${p.id}'))">
+  return `<div class="card"><div class="row between"><div class="grow clickable" onclick="formPost(DB.content.find(x=>x.id==='${jsq(p.id)}'))">
     ${p.date?`<div class="daypill">${niceDate(p.date)}</div>`:""}<h3 style="font-size:19px">${esc(p.title||"بدون عنوان")}</h3>
     ${p.kind?`<span class="tag">${esc(p.kind)}</span>`:""}${p.idea?`<p class="meta">${esc(p.idea)}</p>`:""}</div></div>
-    <div class="statusbar">${POST_ST.map(([v,l],j) => `<button class="${p.status===v?"on":j<i?"past":""}" onclick="setPostStatus('${p.id}','${v}')">${l}</button>`).join("")}</div>
-    ${p.caption?`<div class="btns"><button class="btn sm ghost" onclick="copy(DB.content.find(x=>x.id==='${p.id}').caption)">${I.copy} نسخ الكابشن</button></div>`:""}</div>`;
+    <div class="statusbar">${POST_ST.map(([v,l],j) => `<button class="${p.status===v?"on":j<i?"past":""}" onclick="setPostStatus('${jsq(p.id)}','${v}')">${l}</button>`).join("")}</div>
+    ${p.caption?`<div class="btns"><button class="btn sm ghost" onclick="copy(DB.content.find(x=>x.id==='${jsq(p.id)}').caption)">${I.copy} نسخ الكابشن</button></div>`:""}</div>`;
 }
 function setPostStatus(id, s){ const p = DB.content.find(x => x.id === id); upsert("content", {...p, status:s}); if(s==="posted") toast("نُشر ✓ 💜"); }
 function ideaToPost(id, platform){
@@ -1161,7 +1168,7 @@ function ideaToPost(id, platform){
 function occCard(o){
   const n = daysUntil(o.date);
   const tg = n < 0 ? "" : n === 0 ? `<span class="tag gold">اليوم</span>` : n <= 14 ? `<span class="tag gold">بعد ${AR(n)} يوم</span>` : `<span class="tag">بعد ${AR(n)} يوم</span>`;
-  return `<div class="card clickable" onclick="formOcc('${o.id}')" style="${n<0?"opacity:.55":""}"><div class="row between"><div class="grow">
+  return `<div class="card clickable" onclick="formOcc('${jsq(o.id)}')" style="${n<0?"opacity:.55":""}"><div class="row between"><div class="grow">
     <div class="daypill">${niceDate(o.date)}</div><h3 style="font-size:19px">${esc(o.name)}</h3>${o.note?`<p class="meta">${esc(o.note)}</p>`:""}</div>${tg}</div></div>`;
 }
 
@@ -1186,19 +1193,19 @@ function vInfluencers(){
     const st = infStatus(x), i = INF_ST.findIndex(s => s[0] === st);
     const after = afterText();
     const tt = String(x.tiktok||"").trim(), ttUrl = tt ? "https://www.tiktok.com/" + (tt[0]==="@" ? tt : "@" + tt) : "";
-    return `<div class="card"><div class="row between"><div class="grow clickable" onclick="formInf('${x.id}')">
+    return `<div class="card"><div class="row between"><div class="grow clickable" onclick="formInf('${jsq(x.id)}')">
       <h3>${esc(x.name)}</h3><div class="meta"><bdi>${esc(tt)}</bdi>${x.via?" · "+esc(x.via):""}</div>
       <div class="meta">${esc(x.service||"")}${x.date?" · الموعد "+shortDate(x.date):""}${x.postDate?" · نشرت "+shortDate(x.postDate):""}</div>
       ${x.replied?`<div class="meta">💬 ${esc(x.replied)}</div>`:""}
       ${x.notes?`<p class="meta">${esc(x.notes)}</p>`:""}</div>${x.code?`<span class="tag">${esc(x.code)}</span>`:""}</div>
-      ${st==="cancel" ? `<div class="banner" style="margin-top:10px">✕ تكنسلت / رفضت</div>` : `<div class="statusbar">${INF_ST.map(([v,l],j) => `<button class="${st===v?"on":j<i?"past":""}" onclick="infStep('${x.id}','${v}')">${l}</button>`).join("")}</div>`}
+      ${st==="cancel" ? `<div class="banner" style="margin-top:10px">✕ تكنسلت / رفضت</div>` : `<div class="statusbar">${INF_ST.map(([v,l],j) => `<button class="${st===v?"on":j<i?"past":""}" onclick="infStep('${jsq(x.id)}','${v}')">${l}</button>`).join("")}</div>`}
       <div class="btns">
         ${x.phone?`<a class="btn sm wa" href="${waLink(x.phone, outreachText(x.id))}" target="_blank">${I.wa} رسالة التعاون</a>
           <a class="btn sm soft" href="${waLink(x.phone, after)}" target="_blank">${I.wa} بعد الموافقة</a>`:""}
         ${ttUrl?`<a class="btn sm ghost" href="${esc(ttUrl)}" target="_blank">${I.link} تيك توك</a>`:""}
-        ${st==="done"||st==="booked"?`<button class="btn sm" onclick="infPosted('${x.id}')">${CHECK} نشرت</button>`:""}
-        ${infPhotos(x.id) ? `<button class="btn sm" style="background:var(--green,#5E8B6A)" onclick="toggleInfPhotos('${x.id}')">📸 أرسلت الصور ✓</button>` : `<button class="btn sm ghost" onclick="toggleInfPhotos('${x.id}')">📸 أرسلت الصور؟</button>`}
-        ${st==="cancel" ? `<button class="btn sm soft" onclick="infStep('${x.id}','reply')">رجعيها بانتظار الرد</button>` : st!=="posted" ? `<button class="btn sm ghost" onclick="infStep('${x.id}','cancel')">✕ تكنسلت / رفضت</button>` : ""}
+        ${st==="done"||st==="booked"?`<button class="btn sm" onclick="infPosted('${jsq(x.id)}')">${CHECK} نشرت</button>`:""}
+        ${infPhotos(x.id) ? `<button class="btn sm" style="background:var(--green,#5E8B6A)" onclick="toggleInfPhotos('${jsq(x.id)}')">📸 أرسلت الصور ✓</button>` : `<button class="btn sm ghost" onclick="toggleInfPhotos('${jsq(x.id)}')">📸 أرسلت الصور؟</button>`}
+        ${st==="cancel" ? `<button class="btn sm soft" onclick="infStep('${jsq(x.id)}','reply')">رجعيها بانتظار الرد</button>` : st!=="posted" ? `<button class="btn sm ghost" onclick="infStep('${jsq(x.id)}','cancel')">✕ تكنسلت / رفضت</button>` : ""}
       </div></div>`;
   }).join("") || `<div class="empty">${all.length ? "ما فيه أحد بهالحالة." : "اضغطي + وأضيفي أول مشهورة.<br>(بعد ربط قوقل شيت تطلع لك كل المشاهير اللي عندكم)"}</div>`;
   return h;
@@ -1409,7 +1416,7 @@ function formSettings(){
 }
 
 /* ---------- تشغيل ---------- */
-(function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u)){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
+(function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
 setInterval(() => { if(document.visibilityState === "visible" && !sheetOpen) pull(); }, 30000);
 document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible") pull(); });
