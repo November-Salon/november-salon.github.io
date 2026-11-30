@@ -311,48 +311,84 @@ async function flush(){
   if(!apiUrl() || !outbox.length) return;
   while(outbox.length){
     const op = outbox[0];
+    let body = op;
+    if(op.patch && op.col){
+      const cur = DB[op.col].find(x => x.id === op.patch.id);
+      body = {action:"upsert", col:op.col, item: cur ? {...cur, ...op.patch} : op.item};
+      if(op.col === "appointments") body.item.done = stepsDone(body.item) === STEPS.length ? "true" : "false";
+    }
+    let res;
     try{
-      const res = await post(op);
-      if(res.item && op.col){ const i = DB[op.col].findIndex(x => x.id === res.item.id); if(i > -1) DB[op.col][i] = {...DB[op.col][i], ...res.item}; }
-      outbox.shift(); saveLocal();
+      const r = await fetch(apiUrl(), {method:"POST", body: JSON.stringify(body)});
+      res = await r.json();
     }catch(e){ setSync("off"); return; }
+    if(!res.ok){
+      op.tries = (op.tries || 0) + 1;
+      if(op.tries < 3){ saveLocal(); setSync("off"); return; }
+    }else if(res.item && op.col){ const i = DB[op.col].findIndex(x => x.id === res.item.id); if(i > -1) DB[op.col][i] = {...DB[op.col][i], ...res.item}; }
+    outbox.shift(); saveLocal();
   }
 }
-function queue(op){ outbox.push(op); saveLocal(); flush().then(()=>{ if(!outbox.length) setSync("ok"); }); }
-function upsert(col, item){
+let pulling = null;
+function queue(op){
+  outbox.push(op); saveLocal();
+  const run = op.patch ? pull() : flush();
+  run.then(()=>{ if(!outbox.length) setSync("ok"); });
+}
+function upsert(col, item, patchKeys){
   const i = DB[col].findIndex(x => x.id === item.id);
   if(i > -1) DB[col][i] = item; else DB[col].push(item);
-  saveLocal(); queue({action:"upsert", col, item}); render();
+  saveLocal();
+  if(patchKeys && i > -1){ const patch = {id:item.id}; patchKeys.forEach(k => patch[k] = item[k]); queue({action:"upsert", col, item, patch}); }
+  else queue({action:"upsert", col, item});
+  render();
 }
 function remove(col, id){
   DB[col] = DB[col].filter(x => x.id !== id); saveLocal(); queue({action:"del", col, id}); render();
 }
+function reapplyOutbox(){
+  outbox.forEach(op => {
+    if(!op.col || !DB[op.col]) return;
+    if(op.action === "del"){ DB[op.col] = DB[op.col].filter(x => x.id !== op.id); return; }
+    if(op.action !== "upsert") return;
+    const id = (op.patch || op.item).id, i = DB[op.col].findIndex(x => x.id === id);
+    if(op.patch){
+      if(i > -1){ DB[op.col][i] = {...DB[op.col][i], ...op.patch}; if(op.col === "appointments") DB[op.col][i].done = stepsDone(DB[op.col][i]) === STEPS.length ? "true" : "false"; }
+      else if(op.item) DB[op.col].push(op.item);
+    }
+    else { if(i > -1) DB[op.col][i] = op.item; else DB[op.col].push(op.item); }
+  });
+}
 async function pull(){
   if(!apiUrl()){ setSync("local"); return; }
-  await flush();
-  if(outbox.length) return;
-  try{
-    const r = await fetch(apiUrl() + "?action=all&t=" + Date.now());
-    const j = await r.json(); if(!j.ok) throw new Error(j.error);
-    const seedNeeded = [];
-    COLS.forEach(c => {
-      if(j.cols[c] === undefined){ seedNeeded.push(c); }
-      else DB[c] = j.cols[c];
-    });
-    if(j.gcal){ GCAL = j.gcal; store.set("nov_gcal", GCAL); }
-    saveLocal(); setSync("ok");
-    if(seedNeeded.some(c => DB[c].length)){
-      const k = "nov_seed_ok_" + apiUrl(); let okUp = store.get(k, null);
-      if(okUp === null){ okUp = confirm("قوقل شيت المربوط فاضي.\nترفعين بيانات التطبيق المحفوظة على هالجهاز (العميلات، المواعيد، القيفت كارد) له؟\n\nإذا ما ربطتي شيت جديد بنفسك اضغطي «إلغاء»."); store.set(k, okUp); }
-      if(!okUp){ seedNeeded.length = 0; setSync("off"); }
-    }
-    for(const c of seedNeeded){
-      if(!DB[c].length) DB[c] = SEED[c].map(x=>({...x}));
-      outbox.push({action:"bulk", col:c, items:DB[c]});
-    }
-    if(seedNeeded.length){ saveLocal(); await flush(); }
-    if(!sheetOpen) render();
-  }catch(e){ setSync("off"); }
+  if(pulling) return pulling;
+  pulling = (async () => {
+    try{
+      const r = await fetch(apiUrl() + "?action=all&t=" + Date.now());
+      const j = await r.json(); if(!j.ok) throw new Error(j.error);
+      const seedNeeded = [];
+      COLS.forEach(c => {
+        if(j.cols[c] === undefined){ seedNeeded.push(c); }
+        else DB[c] = j.cols[c];
+      });
+      if(j.gcal){ GCAL = j.gcal; store.set("nov_gcal", GCAL); }
+      reapplyOutbox();
+      saveLocal();
+      if(seedNeeded.some(c => DB[c].length)){
+        const k = "nov_seed_ok_" + apiUrl(); let okUp = store.get(k, null);
+        if(okUp === null){ okUp = confirm("قوقل شيت المربوط فاضي.\nترفعين بيانات التطبيق المحفوظة على هالجهاز (العميلات، المواعيد، القيفت كارد) له؟\n\nإذا ما ربطتي شيت جديد بنفسك اضغطي «إلغاء»."); store.set(k, okUp); }
+        if(!okUp){ seedNeeded.length = 0; setSync("off"); }
+      }
+      for(const c of seedNeeded){
+        if(!DB[c].length) DB[c] = SEED[c].map(x=>({...x}));
+        outbox.push({action:"bulk", col:c, items:DB[c]});
+      }
+      if(!sheetOpen) render();
+      await flush();
+      if(!outbox.length) setSync("ok");
+    }catch(e){ setSync("off"); }
+  })();
+  try{ return await pulling; } finally { pulling = null; }
 }
 function setSync(s){
   syncState = s; const el = $("#sync");
@@ -548,13 +584,13 @@ function checkRow(col, x){
   return `<div class="check ${isDone(x.done)?"done":""}" onclick="toggleDone('${col}','${jsq(x.id)}')"><span class="box">${CHECK}</span><span class="txt">${esc(x.text)}</span>
   <button class="x" onclick="event.stopPropagation();editCheck('${col}','${jsq(x.id)}')" aria-label="تعديل">${I.edit}</button></div>`;
 }
-function toggleDone(col, id){ const x = DB[col].find(i => i.id === id); if(!x) return; upsert(col, {...x, done: isDone(x.done) ? "false" : "true"}); if(navigator.vibrate) navigator.vibrate(10); }
+function toggleDone(col, id){ const x = DB[col].find(i => i.id === id); if(!x) return; upsert(col, {...x, done: isDone(x.done) ? "false" : "true"}, ["done"]); if(navigator.vibrate) navigator.vibrate(10); }
 function resetChecks(col){ DB[col].filter(x => isDone(x.done)).forEach(x => upsert(col, {...x, done:"false"})); toast("تم ✓"); }
 function toggleStep(id, k){
   const a = DB.appointments.find(x => x.id === id); if(!a) return;
   const n = {...a, [k]: a[k] ? "" : today()};
   n.done = stepsDone(n) === STEPS.length ? "true" : "false";
-  upsert("appointments", n); if(navigator.vibrate) navigator.vibrate(10);
+  upsert("appointments", n, [k]); if(navigator.vibrate) navigator.vibrate(10);
 }
 function fillTpl(text, a){
   return String(text).replace(/\[الاسم\]/g, a.client || "")
@@ -1418,7 +1454,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-setInterval(() => { if(document.visibilityState === "visible" && !sheetOpen) pull(); }, 30000);
+setInterval(() => { if(document.visibilityState === "visible" && !sheetOpen) pull(); }, 15000);
 document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible") pull(); });
 window.addEventListener("online", () => pull());
 </script>
