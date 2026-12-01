@@ -1132,7 +1132,7 @@ function vServices(){
   const unit = cat === "massage" ? ["٦٠ د","٩٠ د"] : cat === "targeted" ? ["١٥ د","٣٠ د"] : cat === "packages" ? ["",""] : ["",""];
   let h = head("الخدمات والأسعار", "الأسعار بالريال");
   h += seg("services", SVC_CATS);
-  h += fileCard("price-list.pdf", "November-Price-List.pdf", "قائمة الأسعار PDF", "تنرسل للعميلة كاملة");
+  h += fileCard("price-list.pdf", "قائمة الأسعار.pdf", "قائمة الأسعار PDF", "تنرسل للعميلة كاملة");
   if(cat === "nails") h += `<div class="banner">الطلاء خدمة منفصلة، وما نقدم BIAB.</div>`;
   h += list.map(s => {
     let pr;
@@ -1520,7 +1520,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-01c";
+const BUILD = "2026-12-01d";
 let lastVerCheck = 0;
 async function checkVersion(){
   if(Date.now() - lastVerCheck < 60000 || sheetOpen) return; lastVerCheck = Date.now();
