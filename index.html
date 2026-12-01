@@ -1153,7 +1153,6 @@ function vMessages(){
   const list = DB.messages.filter(m => m.cat === cat).sort(byOrder);
   let h = head("الرسائل الجاهزة", "اضغطي «نسخ» أو «واتساب»");
   h += seg("messages", [["wa","ردود الواتس"],["after","بعد الموعد"],["gift","رسائل القيفت"],["inf","المشاهير"]]);
-  h += `<button class="btn soft block" style="margin-bottom:10px" onclick="formAppt(null,null,{date:''})">📅 + موعد جديد</button>`;
   if(cat === "gift") h += fileCard("gift-cards.pdf", "November-Gift-Cards.pdf", "ملف القيفت كارد PDF", "ترسلينه مع رسالة طلب بيانات القيفت كارد");
   h += list.map(m => `<div class="card"><div class="row between"><h3 class="grow">${esc(m.title)}</h3>
       <button class="iconbtn" onclick="formMessage(DB.messages.find(x=>x.id==='${jsq(m.id)}'))" aria-label="تعديل">${I.edit}</button></div>
@@ -1521,7 +1520,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-01b";
+const BUILD = "2026-12-01c";
 let lastVerCheck = 0;
 async function checkVersion(){
   if(Date.now() - lastVerCheck < 60000 || sheetOpen) return; lastVerCheck = Date.now();
