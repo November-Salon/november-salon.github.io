@@ -1265,20 +1265,38 @@ function toggleInfPhotos(id){
 const INF_SVCS = ["مساج ريلاكس","مساج سويدي","مساج ديب تيشو","مانيكير سبا"];
 const infAppt = id => DB.appointments.find(a => a.infId === id);
 let qa = {};
+const svcSplit = t => String(t||"").split(/\s*\+\s*/).map(v => v.trim()).filter(v => INF_SVCS.includes(v));
 function quickInfAppt(id){
   const x = DB.influencers.find(i => i.id === id); if(!x) return;
   const a = infAppt(id);
-  qa = {id, apptId: a ? a.id : "", date: a ? a.date : (x.date || today()), time: a ? a.time : "", svc: a ? String(a.service).replace(/^مشهورة: /,"") : (INF_SVCS.find(s => String(x.service||"").includes(s.split(" ").pop())) || "")};
+  let svcs = [], extra = [];
+  if(a){
+    const parts = String(a.service).replace(/^مشهورة: /,"").split(" · ");
+    svcs = svcSplit(parts[0]);
+    extra = parts.slice(1).map(p => { const m = p.match(/^(.*?): (.*)$/); return m ? {name:m[1], svcs:svcSplit(m[2])} : null; }).filter(Boolean);
+  }else{
+    svcs = INF_SVCS.filter(v => String(x.service||"").includes(v.split(" ").pop()));
+  }
+  qa = {id, apptId: a ? a.id : "", date: a ? a.date : (x.date || today()), time: a ? a.time : "", svcs, extra};
   drawQuickInf();
 }
+function qaToggle(p, v){ const L = p < 0 ? qa.svcs : qa.extra[p].svcs; const i = L.indexOf(v); if(i > -1) L.splice(i,1); else L.push(v); drawQuickInf(); }
+function qaAddPerson(){ qa.extra.push({name:"", svcs:[]}); drawQuickInf(); setTimeout(() => { const el = document.getElementById("qa_n" + (qa.extra.length-1)); if(el) el.focus(); }, 50); }
+function qaDelPerson(i){ qa.extra.splice(i,1); drawQuickInf(); }
 function drawQuickInf(){
   const x = DB.influencers.find(i => i.id === qa.id);
-  const pick = (on, fn, label) => `<button class="btn sm ${on?"":"ghost"}" onclick="${fn}">${label}</button>`;
+  const pick = (on, fn, label) => `<button class="btn sm ${on?"":"ghost"}" onclick="${fn}">${on?"✓ ":""}${label}</button>`;
+  const svcRow = p => { const L = p < 0 ? qa.svcs : qa.extra[p].svcs; return `<div class="btns">${INF_SVCS.map(v => pick(L.includes(v), `qaToggle(${p},'${v}')`, v)).join("")}</div>`; };
   const days = [0,1,2,3,4,5,6].map(n => { const d = new Date(); d.setDate(d.getDate()+n); return d; }).filter(d => d.getDay() !== 0).slice(0,5);
   const iso = d => d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
   const times = ["14:00","15:00","16:00","17:00","18:00","19:00","20:00","21:00"];
   openSheet(`<h2>موعد ${esc(x.name)} 💜</h2><div class="meta">تعاون مشاهير${x.code?" · "+esc(x.code):""} · ينضاف لمواعيد اليوم</div>
-    <label class="f">الخدمة</label><div class="btns">${INF_SVCS.map(v => pick(qa.svc===v, `qa.svc='${v}';drawQuickInf()`, v)).join("")}</div>
+    <label class="f">الخدمة <span class="meta">(تقدرين تختارين أكثر من وحدة)</span></label>${svcRow(-1)}
+    ${qa.extra.map((p,i) => `<div class="card" style="margin-top:12px;padding:12px">
+      <div class="row between"><label class="f" for="qa_n${i}" style="margin:0">شخص إضافي</label><button class="btn sm ghost" onclick="qaDelPerson(${i})">✕ شيليه</button></div>
+      <input class="inp" id="qa_n${i}" style="margin:8px 0" value="${esc(p.name)}" placeholder="مثلًا: أختها" oninput="qa.extra[${i}].name=this.value">
+      ${svcRow(i)}</div>`).join("")}
+    <button class="btn soft block" style="margin-top:12px" onclick="qaAddPerson()">+ شخص إضافي</button>
     <label class="f">اليوم</label><div class="btns">${days.map((d,n) => pick(qa.date===iso(d), `qa.date='${iso(d)}';drawQuickInf()`, n===0&&iso(d)===today() ? "اليوم" : shortDate(iso(d)))).join("")}</div>
     <input class="inp" type="date" style="margin-top:8px" value="${esc(qa.date)}" onchange="qa.date=this.value;drawQuickInf()">
     <label class="f">الوقت</label><div class="btns">${times.map(t => pick(qa.time===t, `qa.time='${t}';drawQuickInf()`, niceTime(t))).join("")}</div>
@@ -1288,14 +1306,18 @@ function drawQuickInf(){
 }
 function saveQuickInf(){
   const x = DB.influencers.find(i => i.id === qa.id); if(!x) return;
-  if(!qa.svc) return toast("اختاري الخدمة");
+  if(!qa.svcs.length) return toast("اختاري الخدمة");
+  for(const p of qa.extra){ if(!p.name.trim()) return toast("اكتبي اسم الشخص الإضافي"); if(!p.svcs.length) return toast("اختاري خدمة " + p.name.trim()); }
   if(!qa.date) return toast("اختاري اليوم");
   const old = qa.apptId ? DB.appointments.find(a => a.id === qa.apptId) : null;
-  const dur = /ديب|سويدي|ريلاكس/.test(qa.svc) ? "90" : "80";
+  const svcText = qa.svcs.join(" + ");
+  const service = "مشهورة: " + svcText + qa.extra.map(p => " · " + p.name.trim() + ": " + p.svcs.join(" + ")).join("");
+  const n = qa.svcs.length + qa.extra.reduce((t,p) => t + p.svcs.length, 0);
+  const dur = String(n <= 1 ? (/مساج/.test(svcText) ? 90 : 80) : n === 2 ? 150 : 180);
   upsert("appointments", {...(old||{}), id: old ? old.id : uid(), infId: x.id, client: x.name, clientId: (old && old.clientId) || "", date: qa.date, time: qa.time,
-    service: "مشهورة: " + qa.svc, duration: (old && old.duration) || dur, phone: (old && old.phone) || x.phone || "", area: (old && old.area) || "",
+    service, duration: dur, phone: (old && old.phone) || x.phone || "", area: (old && old.area) || "",
     notes: (old && old.notes) || ("تعاون مشاهير" + (x.code ? " " + x.code : "") + " · هدية بدون مقابل"), done: (old && old.done) || "false", s_booked: (old && old.s_booked) || today()});
-  upsert("influencers", {...x, date: qa.date, service: qa.svc, status: qa.date <= today() ? INF_ST[3][2] : INF_ST[2][2]});
+  upsert("influencers", {...x, date: qa.date, service: svcText + qa.extra.map(p => " · " + p.name.trim() + ": " + p.svcs.join(" + ")).join(""), status: qa.date <= today() ? INF_ST[3][2] : INF_ST[2][2]});
   selDay = qa.date; calMonth = selDay.slice(0,7);
   closeSheet(); toast(qa.date === today() ? "انضاف لمواعيد اليوم ✓ 💜" : "انحفظ الموعد ✓ 💜");
 }
@@ -1338,7 +1360,7 @@ function formAppt(id, clientId, preset){
     <datalist id="cliList">${DB.clients.map(c => `<option value="${esc(c.name)}">`).join("")}</datalist>
     <div class="two">${F("a_date","اليوم",a.date,"date")}${F("a_time","الوقت",a.time,"time")}</div>
     <label class="f" for="a_service">الخدمة</label><input class="inp" id="a_service" list="svcList" value="${esc(a.service||"")}" placeholder="مثلًا: مناكير سبا">${serviceOptions()}
-    ${S("a_dur","المدة (عشان الكالندر)", a.duration||"90", [["60","ساعة"],["80","ساعة و٢٠ د"],["90","ساعة ونص"],["120","ساعتين"],["150","ساعتين ونص"]])}
+    ${S("a_dur","المدة (عشان الكالندر)", a.duration||"90", [["60","ساعة"],["80","ساعة و٢٠ د"],["90","ساعة ونص"],["120","ساعتين"],["150","ساعتين ونص"],["180","٣ ساعات"],["240","٤ ساعات"]])}
     ${F("a_phone","رقم الجوال", a.phone || (c0 && c0.phone) || "", "tel", "05xxxxxxxx")}
     ${F("a_area","الحي", a.area || (c0 && c0.area) || "")}
     ${T("a_notes","ملاحظات", a.notes||"", "مثلًا: بيرثداي، تحب ضغط خفيف")}
@@ -1499,7 +1521,15 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-setInterval(() => { if(document.visibilityState === "visible" && !sheetOpen) pull(); }, 15000);
+const BUILD = "2026-12-01b";
+let lastVerCheck = 0;
+async function checkVersion(){
+  if(Date.now() - lastVerCheck < 60000 || sheetOpen) return; lastVerCheck = Date.now();
+  try{ const t = await (await fetch(location.pathname + "?v=" + Date.now(), {cache:"no-store"})).text();
+    const m = t.match(/const BUILD = "([^"]+)"/); if(m && m[1] !== BUILD) location.reload(); }catch(e){}
+}
+setInterval(() => { if(document.visibilityState === "visible" && !sheetOpen){ pull(); checkVersion(); } }, 15000);
+document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible") checkVersion(); });
 document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible") pull(); });
 window.addEventListener("online", () => pull());
 </script>
