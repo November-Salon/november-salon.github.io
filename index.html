@@ -882,8 +882,7 @@ function formGift(id, preset){
     ${S("g_type","نوع البطاقة",g.type||"كلاسيك",GIFT_TYPES.map(t => [t,t]))}
     <div class="two">${F("g_from","من (اللي أهدت)",g.from||"")}${F("g_fromPhone","رقمها",giftPhone(g.from)||g.fromPhone||"","tel","05xxxxxxxx")}</div>
     <div class="two">${F("g_to","إلى (المُهدى لها)",g.to||"")}${F("g_toPhone","رقمها",giftPhone(g.to)||g.toPhone||"","tel","05xxxxxxxx")}</div>
-    <label class="f" for="g_service">الخدمة</label><input class="inp" id="g_service" list="giftSvc" value="${esc(g.service||"")}">
-    <datalist id="giftSvc">${GIFT_SVCS.map(x => `<option value="${esc(x)}">`).join("")}</datalist>
+    ${svcPick("g_service", g.service||"", GIFT_SVCS)}
     ${id ? `<div class="two">${F("g_sent","تاريخ الإرسال",g.sent||"","date")}${F("g_used","تاريخ الاستخدام",g.used||"","date")}</div>
     ${S("g_part","استخدمت جزء بس؟",g.part||"",[["","لا"],["مساج","استخدمت المساج (باقي المانيكير)"],["أظافر","استخدمت الأظافر (باقي المساج)"]])}` : F("g_sent","تاريخ الإرسال",g.sent||"","date")}
     <div class="meta" style="margin-top:6px">تنتهي بعد ٣ شهور من تاريخ الإرسال، تنحسب تلقائي.</div>
@@ -1430,6 +1429,40 @@ function durOptions(cur){
   if(cur && !L.some(o => o[0] === String(cur))) L.push([String(cur), durLabel(cur)]), L.sort((a,b) => a[0]-b[0]);
   return L;
 }
+/* اختيار الخدمات من القائمة بدل الكتابة */
+const SVC_GROUPS = [["nails","💅 أظافر"],["massage","💆‍♀️ مساج"],["targeted","مساج موضعي"],["packages","باقات"],["occasions","🎉 مناسبات"]];
+const SVCSEL = {};
+function svcKnown(){ return DB.services.map(x => x.name); }
+function svcParse(v, extra){
+  v = String(v||"").trim(); if(!v) return [];
+  const known = svcKnown().concat(extra||[]);
+  if(known.includes(v)) return [v];
+  return v.split(/\s*،\s*/).filter(Boolean);
+}
+function svcPick(id, value, extra, label){
+  extra = extra || [];
+  SVCSEL[id] = {sel: svcParse(value, extra), extra};
+  const groups = (extra.length ? [["_extra","🎁 القيفت كارد", extra]] : []).concat(SVC_GROUPS.map(([c,l]) => [c, l, DB.services.filter(x => x.cat === c).sort(byOrder).map(x => x.name)])).filter(g => g[2].length);
+  return `<label class="f">${label || "الخدمة"} <span class="meta">(اضغطي واختاري، تقدرين أكثر من وحدة)</span></label>
+    <input type="hidden" id="${id}" value="${esc(SVCSEL[id].sel.join("، "))}">
+    <div id="${id}_sel" class="btns" style="margin-bottom:6px">${svcSelHtml(id)}</div>
+    ${groups.map(([c,l,names],gi) => `<details class="card" style="padding:8px 12px;margin:6px 0"${gi===0&&!SVCSEL[id].sel.length?" open":""}><summary style="cursor:pointer;font-weight:600">${l}</summary>
+      <div class="btns" style="margin-top:8px">${names.map(n => `<button type="button" class="btn sm ${SVCSEL[id].sel.includes(n)?"":"ghost"}" data-svc="${esc(n)}" onclick="svcToggle('${id}',this.dataset.svc,this)">${esc(n)}</button>`).join("")}</div></details>`).join("")}
+    <div class="row" style="gap:8px;margin-top:6px"><input class="inp" id="${id}_other" placeholder="خدمة مو موجودة؟ اكتبيها هنا" style="flex:1"><button type="button" class="btn sm soft" onclick="svcAddOther('${id}')">أضيفي</button></div>`;
+}
+function svcSelHtml(id){
+  const L = SVCSEL[id].sel;
+  return L.length ? L.map((n,i) => `<span class="tag" style="padding:6px 10px">${esc(n)} <a href="javascript:void 0" onclick="svcRemove('${id}',${i})" aria-label="شيليها" style="margin-inline-start:4px;text-decoration:none">✕</a></span>`).join("") : `<span class="meta">ما اخترتي خدمة للحين</span>`;
+}
+function svcSync(id){
+  const h = document.getElementById(id); if(h) h.value = SVCSEL[id].sel.join("، ");
+  const box = document.getElementById(id + "_sel"); if(box) box.innerHTML = svcSelHtml(id);
+  document.querySelectorAll(`[data-svc]`).forEach(b => { if(b.getAttribute("onclick").includes(`'${id}'`)) b.classList.toggle("ghost", !SVCSEL[id].sel.includes(b.dataset.svc)); });
+  if(typeof onSvcChange === "function") onSvcChange(id);
+}
+function svcToggle(id, n){ const L = SVCSEL[id].sel, i = L.indexOf(n); if(i > -1) L.splice(i,1); else L.push(n); svcSync(id); }
+function svcRemove(id, i){ SVCSEL[id].sel.splice(i,1); svcSync(id); }
+function svcAddOther(id){ const el = document.getElementById(id + "_other"); const v = el ? el.value.trim() : ""; if(!v) return; if(!SVCSEL[id].sel.includes(v)) SVCSEL[id].sel.push(v); el.value = ""; svcSync(id); }
 let pendingEventId = "";
 function formAppt(id, clientId, preset){
   preset = preset || {}; pendingEventId = preset.eventId || "";
@@ -1441,7 +1474,7 @@ function formAppt(id, clientId, preset){
     <input class="inp" id="a_client" list="cliList" value="${esc(a.client || (c0 && c0.name) || "")}" placeholder="اكتبي اسمها" onchange="fillApptClient(this.value)">
     <datalist id="cliList">${DB.clients.map(c => `<option value="${esc(c.name)}">`).join("")}</datalist>
     <div class="two">${F("a_date","اليوم",a.date,"date")}${F("a_time","الوقت",a.time,"time")}</div>
-    <label class="f" for="a_service">الخدمة</label><input class="inp" id="a_service" list="svcList" value="${esc(a.service||"")}" placeholder="مثلًا: مانيكير سبا">${serviceOptions()}
+    ${svcPick("a_service", a.service||"")}
     ${S("a_dur","المدة (عشان الكالندر)", a.duration||"60", durOptions(a.duration||"60"))}
     ${F("a_phone","رقم الجوال", a.phone || (c0 && c0.phone) || "", "tel", "05xxxxxxxx")}
     <div class="two">${F("a_area","الحي", a.area || (c0 && c0.area) || "")}${F("c_door","رقم الباب / الشقة", (c0 && c0.door) || "")}</div>
@@ -1598,7 +1631,7 @@ function formInf(id){
     <div class="btns"><button class="btn wa" style="flex:1" onclick="infWaFromForm('${id||""}','out')">${I.wa} رسالة التعاون</button>
       <button class="btn soft" style="flex:1" onclick="infWaFromForm('${id||""}','after')">${I.wa} بعد الموافقة</button></div>
     ${S("f_via","طريقة التواصل",x.via||"تيك توك + واتس",[["تيك توك","تيك توك"],["واتس","واتس"],["تيك توك + واتس","تيك توك + واتس"]])}
-    ${F("f_service","الخدمة",x.service||"")}
+    ${svcPick("f_service", x.service||"")}
     <div class="two">${F("f_date","تاريخ الموعد",x.date||"","date")}${S("f_posted","تم النشر؟",x.posted||"لا",[["لا","لا"],["نعم","نعم"]])}</div>
     ${F("f_postDate","تاريخ النشر",x.postDate||"","date")}
     <label class="f" for="f_replied">ردت على الواتس؟</label><input class="inp" id="f_replied" list="repList" value="${esc(x.replied||"")}">
@@ -1635,7 +1668,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-02d";
+const BUILD = "2026-12-02e";
 let lastVerCheck = 0;
 async function checkVersion(){
   if(Date.now() - lastVerCheck < 60000 || sheetOpen) return; lastVerCheck = Date.now();
