@@ -120,7 +120,9 @@ nav.tabs button.on::after{content:"";width:18px;height:2px;background:var(--gold
 .sheet{position:fixed;left:0;right:0;bottom:0;max-height:92vh;overflow:auto;background:var(--cream);border-radius:24px 24px 0 0;
   padding:10px 16px calc(20px + env(safe-area-inset-bottom));z-index:41;transform:translateY(105%);transition:transform .25s ease,visibility 0s .25s;visibility:hidden}
 .sheet.show{transform:none;visibility:visible;transition:transform .25s ease}
-.sheet .grab{width:44px;height:5px;border-radius:9px;background:var(--line);margin:4px auto 12px}
+.sheet .grab{width:44px;height:5px;border-radius:9px;background:var(--line);margin:4px auto 6px}
+.sheetbar{position:sticky;top:-10px;z-index:3;background:var(--cream);margin:-10px -16px 6px;padding:10px 16px 6px}
+.sheetx{display:block;margin-inline-start:auto;margin-inline-end:0;background:#fff;border:1px solid var(--line);color:var(--ink,#261732);border-radius:999px;padding:8px 16px;font:inherit;font-size:15px;cursor:pointer}
 .sheet h2{font-size:24px;margin-bottom:10px}
 .inner{max-width:560px;margin:0 auto}
 label.f{display:block;margin:10px 0 4px;font-size:14px;color:var(--taupe);font-weight:500}
@@ -169,7 +171,7 @@ input.inp[type=date],input.inp[type=time]{-webkit-appearance:none;appearance:non
 
 <nav class="tabs" id="tabs"></nav>
 <div class="overlay" id="overlay"></div>
-<div class="sheet" id="sheet"><div class="grab"></div><div class="inner" id="sheetBody"></div></div>
+<div class="sheet" id="sheet"><div class="sheetbar"><div class="grab"></div><button class="sheetx" onclick="closeSheet()" aria-label="رجوع">✕ رجوع</button></div><div class="inner" id="sheetBody"></div></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -730,7 +732,9 @@ function zoomImg(src){
   const d = document.createElement("div");
   d.style.cssText = "position:fixed;inset:0;background:rgba(20,12,28,.92);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px";
   const i = document.createElement("img"); i.src = src; i.style.cssText = "max-width:100%;max-height:100%;border-radius:12px";
-  d.appendChild(i); d.onclick = () => d.remove(); document.body.appendChild(d);
+  d.id = "zoomBox";
+  const x = document.createElement("button"); x.textContent = "✕ رجوع"; x.style.cssText = "position:absolute;top:calc(14px + env(safe-area-inset-top));right:16px;background:#fff;border:0;border-radius:999px;padding:8px 16px;font:inherit;font-size:15px";
+  d.appendChild(i); d.appendChild(x); d.onclick = () => d.remove(); document.body.appendChild(d);
 }
 function setDoor(v){ const h = document.getElementById("c_door_photo"); if(h) h.value = v; const p = document.getElementById("doorPrev"); if(p) p.innerHTML = doorPrev(v); }
 async function pickDoor(inp){
@@ -1379,8 +1383,21 @@ function infStep(id, v){
 }
 
 /* ---------- النوافذ والنماذج ---------- */
-function openSheet(html){ $("#sheetBody").innerHTML = html; $("#overlay").classList.add("show"); $("#sheet").classList.add("show"); $("#sheet").scrollTop = 0; sheetOpen = true; }
-function closeSheet(){ $("#overlay").classList.remove("show"); $("#sheet").classList.remove("show"); sheetOpen = false; }
+function openSheet(html){
+  $("#sheetBody").innerHTML = html; $("#overlay").classList.add("show"); $("#sheet").classList.add("show"); $("#sheet").scrollTop = 0;
+  try{ if(!(history.state && history.state.sheet)) history.pushState({sheet:1}, ""); }catch(e){}
+  sheetOpen = true;
+}
+function closeSheet(fromPop){
+  if(!sheetOpen) return;
+  $("#overlay").classList.remove("show"); $("#sheet").classList.remove("show"); sheetOpen = false;
+}
+window.addEventListener("popstate", () => {
+  const z = document.getElementById("zoomBox"); if(z) z.remove();
+  if(sheetOpen) closeSheet(true);
+  try{ if(sheetOpen === false && !(history.state && history.state.sheet)) {} }catch(e){}
+});
+document.addEventListener("keydown", e => { if(e.key === "Escape"){ const z = document.getElementById("zoomBox"); if(z) z.remove(); else closeSheet(); } });
 $("#overlay").onclick = closeSheet;
 const F = (id, label, val, type="text", ph="") => `<div><label class="f" for="${id}">${label}</label><input class="inp" id="${id}" type="${type}" value="${esc(val)}" placeholder="${esc(ph)}"${type==="tel"?' inputmode="tel" dir="ltr" style="text-align:right"':""}></div>`;
 const T = (id, label, val, ph="") => `<div><label class="f" for="${id}">${label}</label><textarea class="inp" id="${id}" placeholder="${esc(ph)}">${esc(val)}</textarea></div>`;
@@ -1403,21 +1420,40 @@ function formAppt(id, clientId, preset){
   openSheet(`<h2>${id?"تعديل الموعد":"موعد جديد"}</h2>
     <div class="meta">الحجز نفسه في Fresha، هنا بس عشان جدولكم.</div>
     <label class="f" for="a_client">العميلة</label>
-    <input class="inp" id="a_client" list="cliList" value="${esc(a.client || (c0 && c0.name) || "")}" placeholder="اكتبي اسمها">
+    <input class="inp" id="a_client" list="cliList" value="${esc(a.client || (c0 && c0.name) || "")}" placeholder="اكتبي اسمها" onchange="fillApptClient(this.value)">
     <datalist id="cliList">${DB.clients.map(c => `<option value="${esc(c.name)}">`).join("")}</datalist>
     <div class="two">${F("a_date","اليوم",a.date,"date")}${F("a_time","الوقت",a.time,"time")}</div>
     <label class="f" for="a_service">الخدمة</label><input class="inp" id="a_service" list="svcList" value="${esc(a.service||"")}" placeholder="مثلًا: مناكير سبا">${serviceOptions()}
     ${S("a_dur","المدة (عشان الكالندر)", a.duration||"90", [["60","ساعة"],["80","ساعة و٢٠ د"],["90","ساعة ونص"],["120","ساعتين"],["150","ساعتين ونص"],["180","٣ ساعات"],["240","٤ ساعات"]])}
     ${F("a_phone","رقم الجوال", a.phone || (c0 && c0.phone) || "", "tel", "05xxxxxxxx")}
-    ${F("a_area","الحي", a.area || (c0 && c0.area) || "")}
-    ${T("a_notes","ملاحظات", a.notes||"", "مثلًا: بيرثداي، تحب ضغط خفيف")}
+    <div class="two">${F("a_area","الحي", a.area || (c0 && c0.area) || "")}${F("c_door","رقم الباب / الشقة", (c0 && c0.door) || "")}</div>
+    ${F("c_loc","رابط اللوكيشن (قوقل ماب)", (c0 && c0.location) || "", "url", "الصقي رابط اللوكيشن اللي أرسلته")}
+    <button class="btn sm ghost" style="margin-top:6px" onclick="locHere()">📍 أنا عندها الحين؟ خذي موقعي</button>
+    ${T("c_entry","وصف المدخل", (c0 && c0.entry) || "", "مثلًا: فيلا بيضاء، الباب الجانبي، الدور الثاني")}
+    <label class="f">صورة باب البيت</label>
+    <div id="doorPrev">${doorPrev((c0 && c0.doorPhoto) || "")}</div>
+    <input type="hidden" id="c_door_photo" value="${esc((c0 && c0.doorPhoto) || "")}">
+    <div class="btns" style="margin-top:6px"><label class="btn sm soft" style="cursor:pointer">📷 ${(c0 && c0.doorPhoto)?"غيّري الصورة":"أضيفي صورة"}<input type="file" accept="image/*" style="display:none" onchange="pickDoor(this)"></label>
+      <button class="btn sm ghost" onclick="setDoor('')">شيلي الصورة</button></div>
+    ${T("c_health","صحتها وحساسية", (c0 && c0.health) || "", "مثلًا: حامل، حساسية من زيت")}
+    <div class="meta">العنوان والصورة والصحة تنحفظ بملفها، وتطلع لك بكل مواعيدها الجاية.</div>
+    ${T("a_notes","ملاحظات الموعد", a.notes||"", "مثلًا: بيرثداي، تحب ضغط خفيف")}
     ${actions(`saveAppt('${id||""}')`, id?`remove('appointments','${id}');closeSheet()`:"")}`);
+}
+function fillApptClient(name){
+  const c = DB.clients.find(x => x.name === String(name).trim()); if(!c) return;
+  [["a_phone","phone"],["a_area","area"],["c_door","door"],["c_loc","location"],["c_entry","entry"],["c_health","health"]].forEach(([el,k]) => { const e = document.getElementById(el); if(e && !e.value && c[k]) e.value = c[k]; });
+  if(c.doorPhoto && !val("c_door_photo")) setDoor(c.doorPhoto);
 }
 function saveAppt(id){
   const name = val("a_client"); if(!name){ toast("اكتبي اسم العميلة"); return; }
   let c = DB.clients.find(x => x.name === name);
-  if(!c){ c = {id:uid(), name, phone:val("a_phone"), area:val("a_area"), notes:"", feedback:"", birthday:"", door:"", location:""}; upsert("clients", c); }
-  else if((!c.phone && val("a_phone")) || (!c.area && val("a_area"))){ c = {...c, phone:c.phone||val("a_phone"), area:c.area||val("a_area")}; upsert("clients", c); }
+  const home = {door:val("c_door"), location:val("c_loc"), entry:val("c_entry"), doorPhoto:val("c_door_photo"), health:val("c_health")};
+  if(!c){ c = {id:uid(), name, phone:val("a_phone"), area:val("a_area"), notes:"", feedback:"", birthday:"", ...home}; upsert("clients", c); }
+  else{
+    const n = {...c, phone:c.phone||val("a_phone"), area:c.area||val("a_area"), ...home};
+    if(["phone","area","door","location","entry","doorPhoto","health"].some(k => String(n[k]||"") !== String(c[k]||""))){ c = n; upsert("clients", c); }
+  }
   const old = DB.appointments.find(x => x.id === id) || (pendingEventId ? {eventId: pendingEventId} : {});
   upsert("appointments", {...old, id: id || uid(), client:name, clientId:c.id, date:val("a_date"), time:val("a_time"), service:val("a_service"),
     duration:val("a_dur"), phone:val("a_phone"), area:val("a_area"), notes:val("a_notes"), done: old.done || "false", s_booked: old.s_booked || (id ? "" : today())});
@@ -1579,7 +1615,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-02a";
+const BUILD = "2026-12-02b";
 let lastVerCheck = 0;
 async function checkVersion(){
   if(Date.now() - lastVerCheck < 60000 || sheetOpen) return; lastVerCheck = Date.now();
