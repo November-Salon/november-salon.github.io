@@ -753,6 +753,12 @@ async function pickDoor(inp){
     setDoor(out); toast("انضافت الصورة ✓ لا تنسين «حفظ»");
   }catch(e){ toast("ما قدرت أفتح الصورة"); }
 }
+function openMap(){
+  let u = val("c_loc"); const area = val("a_area") || val("c_area");
+  const m = u.match(/https?:\/\/\S+/); u = m ? m[0] : "";
+  if(!u && !area) return toast("الصقي رابط اللوكيشن أول");
+  window.open(u || ("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(area + " الرياض")), "_blank");
+}
 function locHere(){
   if(!navigator.geolocation) return toast("جوالك ما يدعم الموقع");
   toast("لحظة…");
@@ -1412,6 +1418,18 @@ function serviceOptions(){
   return `<datalist id="svcList">${names.map(n => `<option value="${esc(n)}">`).join("")}</datalist>`;
 }
 
+function durLabel(m){
+  m = Number(m) || 0; const h = Math.floor(m / 60), r = m % 60;
+  const hs = h === 0 ? "" : h === 1 ? "ساعة" : h === 2 ? "ساعتين" : AR(h) + " ساعات";
+  if(!r) return hs;
+  const rs = r === 30 && h ? "ونص" : r === 15 && h ? "وربع" : (h ? "و" + AR(r) + " د" : AR(r) + " دقيقة");
+  return h ? hs + " " + rs : rs;
+}
+function durOptions(cur){
+  const L = []; for(let m = 15; m <= 300; m += 15) L.push([String(m), durLabel(m)]);
+  if(cur && !L.some(o => o[0] === String(cur))) L.push([String(cur), durLabel(cur)]), L.sort((a,b) => a[0]-b[0]);
+  return L;
+}
 let pendingEventId = "";
 function formAppt(id, clientId, preset){
   preset = preset || {}; pendingEventId = preset.eventId || "";
@@ -1424,11 +1442,12 @@ function formAppt(id, clientId, preset){
     <datalist id="cliList">${DB.clients.map(c => `<option value="${esc(c.name)}">`).join("")}</datalist>
     <div class="two">${F("a_date","اليوم",a.date,"date")}${F("a_time","الوقت",a.time,"time")}</div>
     <label class="f" for="a_service">الخدمة</label><input class="inp" id="a_service" list="svcList" value="${esc(a.service||"")}" placeholder="مثلًا: مناكير سبا">${serviceOptions()}
-    ${S("a_dur","المدة (عشان الكالندر)", a.duration||"90", [["60","ساعة"],["80","ساعة و٢٠ د"],["90","ساعة ونص"],["120","ساعتين"],["150","ساعتين ونص"],["180","٣ ساعات"],["240","٤ ساعات"]])}
+    ${S("a_dur","المدة (عشان الكالندر)", a.duration||"60", durOptions(a.duration||"60"))}
     ${F("a_phone","رقم الجوال", a.phone || (c0 && c0.phone) || "", "tel", "05xxxxxxxx")}
     <div class="two">${F("a_area","الحي", a.area || (c0 && c0.area) || "")}${F("c_door","رقم الباب / الشقة", (c0 && c0.door) || "")}</div>
     ${F("c_loc","رابط اللوكيشن (قوقل ماب)", (c0 && c0.location) || "", "url", "الصقي رابط اللوكيشن اللي أرسلته")}
-    <button class="btn sm ghost" style="margin-top:6px" onclick="locHere()">📍 أنا عندها الحين؟ خذي موقعي</button>
+    <div class="btns" style="margin-top:6px"><button class="btn sm soft" onclick="openMap()">🗺️ افتحيه بقوقل ماب</button>
+      <button class="btn sm ghost" onclick="locHere()">📍 أنا عندها الحين؟ خذي موقعي</button></div>
     ${T("c_entry","وصف المدخل", (c0 && c0.entry) || "", "مثلًا: فيلا بيضاء، الباب الجانبي، الدور الثاني")}
     <label class="f">صورة باب البيت</label>
     <div id="doorPrev">${doorPrev((c0 && c0.doorPhoto) || "")}</div>
@@ -1480,7 +1499,8 @@ function formClient(id){
     ${F("c_name","الاسم",c.name||"")}${F("c_phone","رقم الجوال",c.phone||"","tel","05xxxxxxxx")}
     <div class="two">${F("c_area","الحي",c.area||"")}${F("c_door","رقم الباب / الشقة",c.door||"")}</div>
     ${F("c_loc","رابط اللوكيشن (قوقل ماب)",c.location||"","url","الصقي رابط اللوكيشن اللي أرسلته")}
-    <button class="btn sm ghost" style="margin-top:6px" onclick="locHere()">📍 أنا عندها الحين؟ خذي موقعي</button>
+    <div class="btns" style="margin-top:6px"><button class="btn sm soft" onclick="openMap()">🗺️ افتحيه بقوقل ماب</button>
+      <button class="btn sm ghost" onclick="locHere()">📍 أنا عندها الحين؟ خذي موقعي</button></div>
     ${T("c_entry","وصف المدخل",c.entry||"","مثلًا: فيلا بيضاء، الباب الجانبي، الدور الثاني، مواقف قدام البيت")}
     <label class="f">صورة باب البيت</label>
     <div id="doorPrev">${doorPrev(c.doorPhoto||"")}</div>
@@ -1615,7 +1635,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-02b";
+const BUILD = "2026-12-02c";
 let lastVerCheck = 0;
 async function checkVersion(){
   if(Date.now() - lastVerCheck < 60000 || sheetOpen) return; lastVerCheck = Date.now();
