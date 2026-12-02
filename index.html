@@ -600,6 +600,40 @@ function toggleStep(id, k){
   const n = {...a, [k]: a[k] ? "" : today()};
   n.done = stepsDone(n) === STEPS.length ? "true" : "false";
   upsert("appointments", n, [k]); if(navigator.vibrate) navigator.vibrate(10);
+  if(n.done === "true" && a.done !== "true") autoGift(n);
+}
+/* لما يكتمل موعد: إذا رقمها عليه قيفت كارد صالحة وخدماتها من خدمات البطاقة، تنحسب تلقائيًا */
+const svcKinds = t => { t = String(t||""); return {m: /مساج|ريلاكس|استرخاء|سويدي|ديب|أنسجة|الأنسجة/.test(t), n: /مانيكير|باديكير|أظافر|طلاء|فرنش/.test(t)}; };
+function giftToPhone(g){ return phoneIntl(giftPhone(g.to) || g.toPhone || ""); }
+function autoGift(a){
+  const c = DB.clients.find(x => x.id === a.clientId);
+  const ph = phoneIntl(a.phone || (c && c.phone) || ""); if(!ph) return;
+  const ak = svcKinds(a.service);
+  const done = [];
+  const cands = DB.gifts.filter(g => (!g.used || g.part) && giftState(g) !== "expired" && giftToPhone(g) === ph);
+  const fits = g => { const k = svcKinds(g.service); return (!k.m || ak.m) && (!k.n || ak.n) ? 0 : 1; };
+  cands.sort((x,y) => fits(x) - fits(y) || String(x.sent||"9").localeCompare(String(y.sent||"9")));
+  cands.forEach(g => {
+    if(!ak.m && !ak.n) return;
+    const gk = svcKinds(g.service);
+    const usedM = g.part && g.part.includes("مساج"), usedN = g.part && g.part.includes("أظافر");
+    const needM = gk.m && !usedM, needN = gk.n && !usedN;
+    const gotM = needM && ak.m, gotN = needN && ak.n;
+    if(!gk.m && !gk.n){ useGiftAuto(g, "", a); ak.m = ak.n = false; done.push(g); return; }
+    if(!gotM && !gotN) return;
+    const leftM = needM && !gotM, leftN = needN && !gotN;
+    if(!leftM && !leftN) useGiftAuto(g, "", a);
+    else useGiftAuto(g, leftN ? "مساج" : "أظافر", a);
+    if(gotM) ak.m = false; if(gotN) ak.n = false;
+    done.push(g);
+  });
+  if(done.length){
+    upsert("appointments", {...DB.appointments.find(x => x.id === a.id), giftNo: done.map(g => g.no).join("، ")});
+    toast("انحسبت القيفت كارد " + done.map(g => g.no).join("، ") + " ✓ 💜");
+  }
+}
+function useGiftAuto(g, part, a){
+  upsert("gifts", {...g, used: g.used || a.date || today(), part, status: part ? "صالحة وباقي " + (part.includes("مساج") ? "مانيكير" : "مساج") : "مستخدمة"});
 }
 function fillTpl(text, a){
   return String(text).replace(/\[الاسم\]/g, a.client || "")
@@ -1668,7 +1702,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-02e";
+const BUILD = "2026-12-02f";
 let lastVerCheck = 0;
 async function checkVersion(){
   if(Date.now() - lastVerCheck < 60000 || sheetOpen) return; lastVerCheck = Date.now();
