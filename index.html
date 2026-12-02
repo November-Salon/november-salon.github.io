@@ -205,14 +205,14 @@ function apiUrl(){ return API_URL || store.get("nov_api", "") || apiCookie(); }
 /* ---------- البيانات الأساسية من ملفات نوفمبر ---------- */
 const SEED = {
 services: [
- ["n1","nails","مناكير كلاسيك","Classic Manicure","تنظيف، قص، إزالة الجلد الزائد، برد وتشكيل، ومساج خفيف ٥ دقايق. (الطلاء منفصل)","100",""],
- ["n2","nails","مناكير سبا","Spa Manicure","نفس الكلاسيك + سكراب مقشر + مساج ١٠ دقايق. (الطلاء منفصل)","130",""],
+ ["n1","nails","مانيكير كلاسيك","Classic Manicure","تنظيف، قص، إزالة الجلد الزائد، برد وتشكيل، ومساج خفيف ٥ دقايق. (الطلاء منفصل)","100",""],
+ ["n2","nails","مانيكير سبا","Spa Manicure","نفس الكلاسيك + سكراب مقشر + مساج ١٠ دقايق. (الطلاء منفصل)","130",""],
  ["n3","nails","باديكير كلاسيك","Classic Pedicure","تنظيف، قص، إزالة الجلد الزائد، برد وتشكيل، ومساج خفيف ٥ دقايق.","100",""],
  ["n4","nails","باديكير سبا","Spa Pedicure","نفس الكلاسيك + سكراب مقشر + مساج ١٠ دقايق.","130",""],
- ["n5","nails","مناكير + باديكير كلاسيك","Classic Mani + Pedi","","189",""],
- ["n6","nails","مناكير + باديكير سبا","Spa Mani + Pedi","","249",""],
+ ["n5","nails","مانيكير + باديكير كلاسيك","Classic Mani + Pedi","","189",""],
+ ["n6","nails","مانيكير + باديكير سبا","Spa Mani + Pedi","","249",""],
  ["n7","nails","تركيب أظافر","Nail Extensions","","159",""],
- ["n8","nails","طلاء عادي","Regular Polish","خدمة منفصلة، تنضاف مع أي مناكير أو باديكير.","35",""],
+ ["n8","nails","طلاء عادي","Regular Polish","خدمة منفصلة، تنضاف مع أي مانيكير أو باديكير.","35",""],
  ["n9","nails","فرنش","French Finish","","50",""],
  ["m1","massage","مساج استرخاء","Relax Massage","جلسة بضغط خفيف إلى متوسط، تعتمد على حركات طويلة وناعمة بإيقاع هادئ، تمنح الجسم راحة تامة والذهن صفاءً. مناسبة لمن تجرّب المساج لأول مرة، أو ترغب في الاسترخاء بعد أسبوع مُرهق.","260","360"],
  ["m2","massage","مساج سويدي","Swedish Massage","جلسة بضغط متوسط تجمع بين الحركات الانزلاقية الطويلة، ومساج العضلات، والضغط الدائري على مواضع الشد. مناسبة لتخفيف الشد اليومي الناتج عن الجلوس الطويل أو العمل على الحاسوب أو الوقوف لفترات طويلة.","285","385"],
@@ -1441,7 +1441,7 @@ function formAppt(id, clientId, preset){
     <input class="inp" id="a_client" list="cliList" value="${esc(a.client || (c0 && c0.name) || "")}" placeholder="اكتبي اسمها" onchange="fillApptClient(this.value)">
     <datalist id="cliList">${DB.clients.map(c => `<option value="${esc(c.name)}">`).join("")}</datalist>
     <div class="two">${F("a_date","اليوم",a.date,"date")}${F("a_time","الوقت",a.time,"time")}</div>
-    <label class="f" for="a_service">الخدمة</label><input class="inp" id="a_service" list="svcList" value="${esc(a.service||"")}" placeholder="مثلًا: مناكير سبا">${serviceOptions()}
+    <label class="f" for="a_service">الخدمة</label><input class="inp" id="a_service" list="svcList" value="${esc(a.service||"")}" placeholder="مثلًا: مانيكير سبا">${serviceOptions()}
     ${S("a_dur","المدة (عشان الكالندر)", a.duration||"60", durOptions(a.duration||"60"))}
     ${F("a_phone","رقم الجوال", a.phone || (c0 && c0.phone) || "", "tel", "05xxxxxxxx")}
     <div class="two">${F("a_area","الحي", a.area || (c0 && c0.area) || "")}${F("c_door","رقم الباب / الشقة", (c0 && c0.door) || "")}</div>
@@ -1635,12 +1635,12 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-02c";
+const BUILD = "2026-12-02d";
 let lastVerCheck = 0;
 async function checkVersion(){
   if(Date.now() - lastVerCheck < 60000 || sheetOpen) return; lastVerCheck = Date.now();
   try{ const t = await (await fetch(location.pathname + "?v=" + Date.now(), {cache:"no-store"})).text();
-    const m = t.match(/const BUILD = "([^"]+)"/); if(m && m[1] !== BUILD) location.reload(); }catch(e){}
+    const m = t.match(/const BUILD = "([^"]+)"/); if(m && m[1] !== BUILD) location.replace(location.pathname + "?v=" + encodeURIComponent(m[1]) + location.hash); }catch(e){}
 }
 setInterval(() => { if(document.visibilityState === "visible" && !sheetOpen){ pull(); checkVersion(); } }, 15000);
 document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible") checkVersion(); });
