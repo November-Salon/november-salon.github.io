@@ -51,7 +51,43 @@ function doGet(e) {
 function doPost(e) {
   let req;
   try { req = JSON.parse(e.postData.contents); } catch (err) { return out_({ ok: false, error: 'bad json' }); }
+  if (req.action === 'ai') return out_(ai_(req));
   return out_(handle_(req));
+}
+
+/* ---------------- الاستوديو: الذكاء الاصطناعي (Gemini) ----------------
+   المفتاح ما ينكتب هنا. يُحفظ في: إعدادات المشروع > خصائص النص البرمجي (Script properties)
+   باسم GEMINI_KEY. واختياري GEMINI_MODEL لتغيير النموذج. */
+function ai_(req) {
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const key = props.getProperty('GEMINI_KEY');
+    if (!key) return { ok: false, error: 'no_key' };
+    const contents = (req.messages || []).slice(-30).map(function (m) {
+      return { role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: String(m.content || '').slice(0, 30000) }] };
+    });
+    if (!contents.length) return { ok: false, error: 'empty' };
+    if (req.image && req.image.data) contents[contents.length - 1].parts.push({ inline_data: { mime_type: String(req.image.mime || 'image/jpeg'), data: String(req.image.data) } });
+    const body = { contents: contents, generationConfig: { temperature: 0.9, maxOutputTokens: 6000 } };
+    if (req.system) body.systemInstruction = { parts: [{ text: String(req.system).slice(0, 80000) }] };
+    const models = [props.getProperty('GEMINI_MODEL'), 'gemini-3.5-flash', 'gemini-2.5-flash'].filter(String);
+    let last = '';
+    for (let i = 0; i < models.length; i++) {
+      const r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(models[i]) + ':generateContent', {
+        method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': key }, payload: JSON.stringify(body), muteHttpExceptions: true });
+      const code = r.getResponseCode();
+      let j = {}; try { j = JSON.parse(r.getContentText() || '{}'); } catch (err) {}
+      if (code === 404) { last = 'gemini_404'; continue; }
+      if (code !== 200) return { ok: false, error: 'gemini_' + code, detail: (j.error && j.error.message) ? String(j.error.message).slice(0, 300) : '' };
+      const c = (j.candidates || [])[0];
+      const text = c && c.content && c.content.parts ? c.content.parts.map(function (p) { return p.text || ''; }).join('') : '';
+      if (!text) return { ok: false, error: 'empty_answer', detail: c && c.finishReason ? String(c.finishReason) : '' };
+      return { ok: true, text: text, model: models[i] };
+    }
+    return { ok: false, error: last || 'no_model' };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
 }
 
 function out_(obj) {
@@ -453,3 +489,6 @@ function setup() {
   SpreadsheetApp.getActiveSpreadsheet().getName();
   CalendarApp.getDefaultCalendar().getName();
 }
+
+/* شغّليه مرة وحدة بعد لصق الكود: يطلب الصلاحية ويجرب الاتصال بـ Gemini */
+function testAI() { Logger.log(JSON.stringify(ai_({ messages: [{ role: "user", content: "قولي: نوفمبر جاهز" }] }))); }
