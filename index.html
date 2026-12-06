@@ -876,7 +876,7 @@ function vGiftsBody(q){
   if(f === "unsent") list.sort((a,b) => String(a.no).localeCompare(String(b.no)));
   if(q) list = list.filter(g => [g.to, g.from, g.no, giftPhone(g.to), giftPhone(g.from)].join(" ").includes(q));
   if(f !== "unsent") list.sort((a,b) => f === "valid" || f === "soon" ? String(giftExp(a)).localeCompare(String(giftExp(b))) : String(b.sent).localeCompare(String(a.sent)));
-  let h = seg("gifts", [["valid","صالحة " + AR(cnt("valid"))],["soon","قربت تنتهي " + AR(cnt("soon"))],["unsent","لم ترسل " + AR(cnt("unsent"))],["used","مستخدمة " + AR(cnt("used"))],["expired","منتهية " + AR(cnt("expired"))]]);
+  let h = seg("gifts", [["unsent","لم ترسل " + AR(cnt("unsent"))],["valid","صالحة " + AR(cnt("valid"))],["soon","قربت تنتهي " + AR(cnt("soon"))],["used","مستخدمة " + AR(cnt("used"))],["expired","منتهية " + AR(cnt("expired"))]]);
   h += list.map(giftCard).join("") || `<div class="empty">${DB.gifts.length ? "ما فيه قيفت كارد بهالحالة." : apiUrl() ? "ما فيه قيفت كارد للحين." : "التطبيق مو مربوط بقوقل شيت، فما تطلع القيفت كاردات اللي عندكم."}</div>`;
   return h;
 }
@@ -1761,7 +1761,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-06k";
+const BUILD = "2026-12-06l";
 let lastVerCheck = 0, newBuild = "";
 function goNewBuild(){ if(newBuild) location.replace(location.pathname + "?v=" + encodeURIComponent(newBuild) + location.hash); }
 async function checkVersion(){
