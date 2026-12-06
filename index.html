@@ -1024,7 +1024,7 @@ const THEMES = {
   "سيارة جديدة":["car","#6B2A35","#E03E54"]
 };
 THEMES["إعلان"] = THEMES["كلاسيك"];
-const CW = 819, CH = 1456, CS = 3;
+const CW = 819, CH = 1456, CS = 3.5;
 const CLASSIC_K = 819 / 1800;
 const LAYOUT = {
   classic: {lineY:[516.3,569,621.3,674], x0:[297,324,344,354], x1:521, cx:[408,421,432,437], baseY:[508,560,612,665],
@@ -1074,6 +1074,13 @@ function nextGiftNo(){
   let n = 147; while(used.has(n)) n++;
   return "NOV-" + String(n).padStart(3, "0");
 }
+/* تصغير على مراحل عشان الخطوط الرفيعة ما تختفي ولا تغمق */
+function stepDown(src, w, h){
+  let c = src;
+  while(c.width / 2 >= w){ const n = document.createElement("canvas"); n.width = Math.round(c.width / 2); n.height = Math.round(c.height / 2);
+    const nx = n.getContext("2d"); nx.imageSmoothingEnabled = true; nx.imageSmoothingQuality = "high"; nx.drawImage(c, 0, 0, n.width, n.height); c = n; }
+  return c;
+}
 function loadImg(src){ return new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; }); }
 function rr(ctx, x, y, w, h, r){ ctx.beginPath(); ctx.moveTo(x+r, y); ctx.arcTo(x+w, y, x+w, y+h, r); ctx.arcTo(x+w, y+h, x, y+h, r); ctx.arcTo(x, y+h, x, y, r); ctx.arcTo(x, y, x+w, y, r); ctx.closePath(); }
 const giftSvcShort = sv => String(sv||"").replace(/\s*\(٦٠ د\)\s*/g, " ").replace(/\s+/g, " ").trim();
@@ -1108,11 +1115,11 @@ async function cardSample(g){
   const T = cardTpl(g.type);
   await loadCardFonts();
   const [inside, outside] = await Promise.all([cardInside(g), loadImg("cards/" + T.key + "-out.jpg")]);
-  const PW = 595, PH = 842, S = 3;
+  const PW = 595, PH = 842, S = 5;
   const AR_F = 'SampleNaskh, "Noto Naskh Arabic", "Geeza Pro", CardFree, serif, "Apple Color Emoji", "Noto Color Emoji"';
   const EN_F = '"Times New Roman", Times, CardFree, serif';
   const c = document.createElement("canvas"); c.width = PW*S; c.height = PH*S;
-  const x = c.getContext("2d"); x.scale(S, S);
+  const x = c.getContext("2d"); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high"; x.scale(S, S);
   x.fillStyle = "#F5F1EA"; x.fillRect(0, 0, PW, PH);
   rr(x, 17.4, 17.4, 560.2, 807, 22); x.strokeStyle = "#C8A26A"; x.lineWidth = .75; x.stroke();
   x.textAlign = "center"; x.direction = "ltr"; x.fillStyle = "#261732";
@@ -1123,7 +1130,7 @@ async function cardSample(g){
   x.direction = "ltr"; x.fillStyle = "#8B7566"; x.font = `italic 10px ${EN_F}`; x.fillText("Sample", PW/2, 125);
   const cw = 179.75, chh = 320, top = 150;
   [[105.75, inside, "من الداخل", "بطاقتها باسمها مع الخدمة"], [309.75, outside, "من الخارج", "تصلها هدية مقفلة"]].forEach(([X, im, lab, cap]) => {
-    x.save(); rr(x, X, top, cw, chh, 10); x.clip(); x.drawImage(im, X, top, cw, chh); x.restore();
+    x.save(); rr(x, X, top, cw, chh, 10); x.clip(); x.drawImage(stepDown(im, cw*S, chh*S), X, top, cw, chh); x.restore();
     rr(x, X, top, cw, chh, 10); x.strokeStyle = "#EBC9D3"; x.lineWidth = .6; x.stroke();
     const mid = X + cw/2;
     rr(x, mid - 45, 473.75, 90, 24.75, 12.4); x.fillStyle = "#261732"; x.fill();
@@ -1169,7 +1176,7 @@ async function makePdf(pages, name, links, size){
     if(!doc) doc = new J({unit:"pt", format:[pw, ph], orientation: ph > pw ? "portrait" : "landscape"});
     else doc.addPage([pw, ph], ph > pw ? "portrait" : "landscape");
     const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d").drawImage(im, 0, 0);
-    doc.addImage(c.toDataURL("image/jpeg", .93), "JPEG", 0, 0, pw, ph);
+    doc.addImage(c.toDataURL("image/jpeg", .95), "JPEG", 0, 0, pw, ph);
     if(links && links[pi]){ const [lx, ly, lw, lh] = links[pi]; doc.link(lx * .75, ly * .75, lw * .75, lh * .75, {pageNumber: pi === 0 ? 2 : 1}); }
   });
   if(links) doc.setProperties({title: "November Gift Card"});
@@ -1761,7 +1768,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-06l";
+const BUILD = "2026-12-06m";
 let lastVerCheck = 0, newBuild = "";
 function goNewBuild(){ if(newBuild) location.replace(location.pathname + "?v=" + encodeURIComponent(newBuild) + location.hash); }
 async function checkVersion(){
