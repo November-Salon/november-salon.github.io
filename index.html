@@ -1071,7 +1071,7 @@ function setEnName(ar, en){ const m = store.get("nov_en_names", {}); m[String(ar
 const giftPdfName = g => `Gift Card For ${enName(g.to)}🎁✨.pdf`;
 function recipientMsg(g){
   const t = (DB.messages.find(m => m.title === "رسالة مع القيفت كارد") || {}).text || "";
-  return g.to ? t.replace("مساء الخير", "مساء الخير " + g.to) : t;
+  return g.to ? t.replace("مساء الخير", "مساء الخير " + firstName(g.to)) : t;
 }
 function sampleMsg(){ return (DB.messages.find(m => m.title === "عينة القيفت كارد (لمن أهدت)") || {}).text || "وهذه العينة لهديتك💜\nبتوصل بنفس الشكل الموضح ومرفق معه الرسالة."; }
 function wrapRtl(x, text, maxW){
@@ -1370,7 +1370,7 @@ function vInfluencers(){
   }).join("") || `<div class="empty">${all.length ? "ما فيه أحد بهالحالة." : "اضغطي + وأضيفي أول مشهورة.<br>(بعد ربط قوقل شيت تطلع لك كل المشاهير اللي عندكم)"}</div>`;
   return h;
 }
-function outreachText(id){ const x = DB.influencers.find(i => i.id === id); return ((DB.messages.find(m => m.title === "رسالة التواصل مع المشهورة") || {}).text || "").replace("[الاسم]", x ? x.name : ""); }
+function outreachText(id){ const x = DB.influencers.find(i => i.id === id); return ((DB.messages.find(m => m.title === "رسالة التواصل مع المشهورة") || {}).text || "").replace("[الاسم]", x ? firstName(x.name) : ""); }
 function afterText(){ return (DB.messages.find(m => m.title === "بعد موافقة المشهورة") || {}).text || ""; }
 const infPhotos = id => { const m = DB.infmedia.find(r => r.id === id); return m && m.photos === "نعم" ? m : null; };
 function toggleInfPhotos(id){
@@ -1716,7 +1716,7 @@ function formInf(id){
 function infWaFromForm(id, kind){
   const name = val("f_name"), phone = val("f_phone");
   if(!phone){ toast("اكتبي رقم الواتس أول"); return; }
-  const text = kind === "out" ? ((DB.messages.find(m => m.title === "رسالة التواصل مع المشهورة") || {}).text || "").replace("[الاسم]", name) : afterText();
+  const text = kind === "out" ? ((DB.messages.find(m => m.title === "رسالة التواصل مع المشهورة") || {}).text || "").replace("[الاسم]", firstName(name)) : afterText();
   window.open(waLink(phone, text), "_blank");
   if(name) saveInf(id, true);
 }
@@ -1741,7 +1741,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-06e";
+const BUILD = "2026-12-06f";
 let lastVerCheck = 0;
 async function checkVersion(){
   if(Date.now() - lastVerCheck < 60000 || sheetOpen) return; lastVerCheck = Date.now();
