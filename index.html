@@ -669,9 +669,11 @@ function apptCard(a){
     <div class="progress" style="margin-top:12px"><i style="width:${done/STEPS.length*100}%"></i></div>
     ${STEPS.map(([k, label, tpl]) => {
       const m = tpl && DB.messages.find(x => x.title === tpl);
+      const locGot = DB.messages.find(x => x.title === "استلام موقع");
       return `<div class="check ${a[k]?"done":""}" onclick="toggleStep('${jsq(a.id)}','${k}')"><span class="box">${CHECK}</span>
         <span class="txt">${label}${a[k]?` <span class="meta" style="text-decoration:none;display:inline-block">· ${shortDate(a[k])}</span>`:""}</span>
         ${m && phone && !a[k] ? `<a class="btn sm wa" style="min-height:40px;padding:0 12px" onclick="event.stopPropagation()" href="${waLink(phone, fillTpl(m.text, a))}" target="_blank">${I.wa} أرسلي</a>` : ""}
+        ${k === "s_location" && phone && !a[k] && locGot ? `<a class="btn sm soft" style="min-height:40px;padding:0 12px" onclick="event.stopPropagation();setTimeout(()=>toggleStep('${jsq(a.id)}','s_location'),500)" href="${waLink(phone, fillTpl(locGot.text, a))}" target="_blank">📍 استلمته</a>` : ""}
       </div>`;
     }).join("")}
   </div>`;
@@ -1742,7 +1744,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-06h";
+const BUILD = "2026-12-06i";
 let lastVerCheck = 0, newBuild = "";
 function goNewBuild(){ if(newBuild) location.replace(location.pathname + "?v=" + encodeURIComponent(newBuild) + location.hash); }
 async function checkVersion(){
