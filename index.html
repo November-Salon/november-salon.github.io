@@ -857,8 +857,12 @@ function fileCard(url, name, title, note){
 const GIFT_TYPES = ["كلاسيك","عروسة","يوم الأم","عيد","خطوبة","بيرثداي","تخرج","صداقة","فلنتاين","رجوع من سفر","شفاء مريض","ترقية","وظيفة","بيت جديد","مولودة بنت","مولود ولد","سيارة جديدة","حج","عمرة","إعلان"];
 const GIFT_SVCS = ["مساج ريلاكس (٦٠ د) / مانيكير","مساج ريلاكس (٦٠ د)","مانيكير","مانيكير سبا","مانيكير سبا + باديكير سبا","باقة البيرثداي"];
 const giftExp = g => g.expires || addMonths(g.sent, 3);
+const giftMeta = id => (DB.giftmeta || []).find(x => x.id === id) || {};
+function setGiftMeta(id, patch){ upsert("giftmeta", {...giftMeta(id), id, ...patch}); }
+const giftUnsent = g => giftMeta(g.id).unsent === "نعم";
 function giftState(g){
   if(g.used && !g.part) return "used";
+  if(giftUnsent(g)) return "unsent";
   const n = daysUntil(giftExp(g));
   if(giftExp(g) && n < 0) return "expired";
   if(giftExp(g) && n <= 14) return "soon";
@@ -869,27 +873,35 @@ function vGiftsBody(q){
   const f = sub.gifts;
   const cnt = k => DB.gifts.filter(g => k === "valid" ? ["valid","soon"].includes(giftState(g)) : giftState(g) === k).length;
   let list = DB.gifts.filter(g => f === "valid" ? ["valid","soon"].includes(giftState(g)) : giftState(g) === f);
+  if(f === "unsent") list.sort((a,b) => String(a.no).localeCompare(String(b.no)));
   if(q) list = list.filter(g => [g.to, g.from, g.no, giftPhone(g.to), giftPhone(g.from)].join(" ").includes(q));
-  list.sort((a,b) => f === "valid" || f === "soon" ? String(giftExp(a)).localeCompare(String(giftExp(b))) : String(b.sent).localeCompare(String(a.sent)));
-  let h = seg("gifts", [["valid","صالحة " + AR(cnt("valid"))],["soon","قربت تنتهي " + AR(cnt("soon"))],["used","مستخدمة " + AR(cnt("used"))],["expired","منتهية " + AR(cnt("expired"))]]);
+  if(f !== "unsent") list.sort((a,b) => f === "valid" || f === "soon" ? String(giftExp(a)).localeCompare(String(giftExp(b))) : String(b.sent).localeCompare(String(a.sent)));
+  let h = seg("gifts", [["valid","صالحة " + AR(cnt("valid"))],["soon","قربت تنتهي " + AR(cnt("soon"))],["unsent","لم ترسل " + AR(cnt("unsent"))],["used","مستخدمة " + AR(cnt("used"))],["expired","منتهية " + AR(cnt("expired"))]]);
   h += list.map(giftCard).join("") || `<div class="empty">${DB.gifts.length ? "ما فيه قيفت كارد بهالحالة." : apiUrl() ? "ما فيه قيفت كارد للحين." : "التطبيق مو مربوط بقوقل شيت، فما تطلع القيفت كاردات اللي عندكم."}</div>`;
   return h;
 }
 function giftCard(g){
   const st = giftState(g), exp = giftExp(g), n = daysUntil(exp);
-  const tag = st === "used" ? `<span class="tag ok">مستخدمة ✓</span>` : st === "expired" ? `<span class="tag warn">منتهية</span>`
+  const tag = st === "unsent" ? `<span class="tag gold">لم ترسل</span>` : st === "used" ? `<span class="tag ok">مستخدمة ✓</span>` : st === "expired" ? `<span class="tag warn">منتهية</span>`
     : st === "soon" ? `<span class="tag gold">باقي ${AR(n)} يوم</span>` : `<span class="tag">صالحة${exp?` · باقي ${AR(n)} يوم`:""}</span>`;
   const canUse = st === "valid" || st === "soon";
   const two = String(g.service||"").includes("/") && !g.part;
   return `<div class="card"><div class="clickable" onclick="showGift('${jsq(g.id)}')"><div class="row between"><div class="grow">
       <h3>${esc(g.to||"—")}</h3><div class="meta">من: ${esc(g.from||"—")} · ${esc(g.type||"")}${g.no?` · <bdi>${esc(g.no)}</bdi>`:""}</div>
       <div class="meta">${esc(g.service||"")}${g.part?` · <b>${giftLeft(g)}</b>`:""}</div>
-      <div class="meta">أُرسلت ${shortDate(g.sent)||"—"}${exp?` · تنتهي ${shortDate(exp)}`:""}${g.used?` · استُخدمت ${shortDate(g.used)}`:""}</div></div>
+      <div class="meta">${st==="unsent"?"لسى ما أرسلتيها":`أُرسلت ${shortDate(g.sent)||"—"}${exp?` · تنتهي ${shortDate(exp)}`:""}`}${g.used?` · استُخدمت ${shortDate(g.used)}`:""}</div></div>
       <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">${tag}<span class="tag violet">${g._src==="client"?"مهداة من عميلة":"هدية من نوفمبر"}</span></div></div></div>
     <div class="btns"><button class="btn sm wa" onclick="openSample('${jsq(g.id)}')">${I.wa} إرسال</button><button class="btn sm soft" onclick="giftAppt('${jsq(g.id)}')">📅 موعد</button><button class="btn sm ghost" onclick="formGift('${jsq(g.id)}')">${I.edit} تعديل</button></div>
+    ${st==="unsent"?`<div class="btns"><button class="btn sm" onclick="markGiftSent('${jsq(g.id)}')">${CHECK} أرسلتها</button></div>`:""}
     ${canUse?`<div class="btns"><button class="btn sm" onclick="useGift('${jsq(g.id)}','')">${CHECK} استخدمتها${g.part?" كلها":""}</button>
       ${!g.part?`<button class="btn sm soft" onclick="useGift('${jsq(g.id)}','مساج')">باقي أظافر</button><button class="btn sm soft" onclick="useGift('${jsq(g.id)}','أظافر')">باقي مساج</button>`:""}</div>`:""}
   </div>`;
+}
+function markGiftSent(id){
+  const g = DB.gifts.find(x => x.id === id); if(!g) return;
+  setGiftMeta(id, {unsent: ""});
+  upsert("gifts", {...g, sent: today(), expires: ""}); toast("انحفظت مرسلة ✓ تنتهي بعد ٣ شهور من اليوم");
+  if($("#giftView")) showGift(id);
 }
 function useGift(id, part){
   const g = DB.gifts.find(x => x.id === id); if(!g) return;
@@ -908,6 +920,7 @@ function unuseGift(id){
 }
 function giftStateLabel(g){
   const st = giftState(g), n = daysUntil(giftExp(g));
+  if(st === "unsent") return `<span class="tag gold">لم ترسل</span>`;
   if(st === "used") return `<span class="tag ok">مستخدمة كلها ✓</span>`;
   if(st === "expired") return `<span class="tag warn">منتهية</span>`;
   return `<span class="tag ${st==="soon"?"gold":""}">صالحة${giftExp(g)?" · باقي "+AR(n)+" يوم":""}</span>`;
@@ -923,11 +936,11 @@ function showGift(id){
       ${row("نوعها", g._src==="client" ? "مهداة من عميلة" : "هدية من نوفمبر")}
       ${row("البطاقة", esc(g.type||""))}
       ${row("الخدمة", esc(g.service||""))}
-      ${row("أُرسلت", niceDate(g.sent))}
-      ${row("تنتهي", exp ? niceDate(exp) : "")}
+      ${st==="unsent" ? row("أُرسلت", "لسى لا") : row("أُرسلت", niceDate(g.sent)) + row("تنتهي", exp ? niceDate(exp) : "")}
       ${row("استُخدمت", g.used ? niceDate(g.used) : "")}
       ${g.part ? row("الباقي", `<span style="color:var(--gold)">${giftLeft(g)}</span>`) : ""}
     </div>
+    ${st==="unsent" ? `<button class="btn block" onclick="markGiftSent('${jsq(g.id)}')">${CHECK} أرسلتها (تبدأ الصلاحية من اليوم)</button>` : ""}
     ${canUse ? `<label class="f">وش استخدمت؟</label>
       <button class="btn block" onclick="useGift('${jsq(g.id)}','')">${CHECK} استخدمتها كلها</button>
       ${!g.part ? `<div class="meta" style="margin-top:8px">أو استخدمت جزء بس:</div>
@@ -946,6 +959,7 @@ function formGift(id, preset){
     <div class="two">${F("g_to","إلى (المُهدى لها)",g.to||"")}${F("g_toPhone","رقمها",giftPhone(g.to)||g.toPhone||"","tel","05xxxxxxxx")}</div>
     ${F("g_cardName","الاسم على الكارد (إذا يختلف)",giftCardName(g)===g.to?"":giftCardName(g),"text","مثلًا: بدرية بس")}
     ${svcPick("g_service", g.service||"", GIFT_SVCS)}
+    ${S("g_unsent","أرسلتيها؟",id ? (giftUnsent(g)?"نعم":"") : "",[["","إيه أرسلتها"],["نعم","لا، لم ترسل (بأرسلها بعدين)"]])}
     ${id ? `<div class="two">${F("g_sent","تاريخ الإرسال",g.sent||"","date")}${F("g_used","تاريخ الاستخدام",g.used||"","date")}</div>
     ${S("g_part","استخدمت جزء بس؟",g.part||"",[["","لا"],["مساج","استخدمت المساج (باقي المانيكير)"],["أظافر","استخدمت الأظافر (باقي المساج)"]])}` : F("g_sent","تاريخ الإرسال",g.sent||"","date")}
     <div class="meta" style="margin-top:6px">تنتهي بعد ٣ شهور من تاريخ الإرسال، تنحسب تلقائي.</div>
@@ -974,7 +988,7 @@ async function saveGift(id){
   if(!val("g_sent")){ toast("اختاري تاريخ الإرسال"); return; }
   const old = DB.gifts.find(x => x.id === id) || {};
   const n = {...old, id: id || uid(), _src: val("g_src"), type: val("g_type"), from: val("g_from"), to, service: val("g_service"), sent: val("g_sent"), used: val("g_used"), part: val("g_part")};
-  { const cn = val("g_cardName"), cur = (DB.giftmeta || []).find(x => x.id === n.id); if(cn || cur) upsert("giftmeta", {id: n.id, cardName: cn}); }
+  { const cn = val("g_cardName"), un = val("g_unsent"), cur = giftMeta(n.id); if(cn || un || cur.id) setGiftMeta(n.id, {cardName: cn, unsent: un}); }
   if(n.sent !== old.sent) n.expires = "";
   if(!n.no) n.no = nextGiftNo();
   saveGiftClient(n.from, val("g_fromPhone")); saveGiftClient(n.to, val("g_toPhone"));
@@ -1747,7 +1761,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-06j";
+const BUILD = "2026-12-06k";
 let lastVerCheck = 0, newBuild = "";
 function goNewBuild(){ if(newBuild) location.replace(location.pathname + "?v=" + encodeURIComponent(newBuild) + location.hash); }
 async function checkVersion(){
