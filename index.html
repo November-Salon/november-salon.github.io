@@ -817,11 +817,13 @@ function previewTpl(cid, mid){
   const box = document.getElementById("tplPrev"); if(!box) return;
   if(!mid){ box.innerHTML = ""; return; }
   box.innerHTML = `<div class="card" style="margin-top:8px"><div class="meta">شوفي الرسالة، وتقدرين تعدلين عليها قبل الإرسال:</div>
-    <textarea class="inp" id="tplText" style="min-height:220px;margin-top:6px">${esc(tplText(cid, mid))}</textarea>
-    <div class="btns" style="margin-top:8px"><button class="btn wa" style="flex:2" onclick="sendTplNow('${jsq(cid)}')">${I.wa} أرسليها بالواتس</button>
+    <textarea class="inp" id="tplText" style="min-height:220px;margin-top:6px" oninput="tplLink('${jsq(cid)}')">${esc(tplText(cid, mid))}</textarea>
+    <div class="btns" style="margin-top:8px"><a class="btn wa" id="tplSend" style="flex:2" target="_blank" rel="noopener" href="#">${I.wa} أرسليها بالواتس</a>
       <button class="btn soft" onclick="copy(val('tplText')).then(()=>toast('انسخت ✓'))">نسخ</button>
-      <button class="btn ghost" onclick="document.getElementById('tplPrev').innerHTML=''">✕ رجوع</button></div></div>`;
+      <button class="btn ghost" onclick="document.getElementById('tplPrev').innerHTML=''">✕ رجوع</button></div></div>`;  tplLink(cid);
+  setTimeout(() => box.scrollIntoView({behavior:"smooth", block:"start"}), 50);
 }
+function tplLink(cid){ const c = DB.clients.find(x => x.id === cid), a = document.getElementById("tplSend"), t = document.getElementById("tplText"); if(c && a && t) a.href = waLink(c.phone, t.value); }
 function sendTplNow(cid){
   const c = DB.clients.find(x => x.id === cid); const t = document.getElementById("tplText");
   if(c && t) window.open(waLink(c.phone, t.value), "_blank");
@@ -1731,7 +1733,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-06c";
+const BUILD = "2026-12-06d";
 let lastVerCheck = 0;
 async function checkVersion(){
   if(Date.now() - lastVerCheck < 60000 || sheetOpen) return; lastVerCheck = Date.now();
