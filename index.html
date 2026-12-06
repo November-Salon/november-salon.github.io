@@ -288,7 +288,7 @@ occasions: [
  ["2027-11-26","الجمعة البيضاء","عروض نوفمبر"]
 ].map(([date,name,note],i)=>({id:"occ-"+i,date,name,note})),
 
-appointments:[], clients:[], content:[], ideas:[], influencers:[], gifts:[], infmedia:[]
+appointments:[], clients:[], content:[], ideas:[], influencers:[], gifts:[], infmedia:[], giftmeta:[]
 };
 
 /* ---------- المخزن والمزامنة ---------- */
@@ -944,6 +944,7 @@ function formGift(id, preset){
     ${S("g_type","نوع البطاقة",g.type||"كلاسيك",GIFT_TYPES.map(t => [t,t]))}
     <div class="two">${F("g_from","من (اللي أهدت)",g.from||"")}${F("g_fromPhone","رقمها",giftPhone(g.from)||g.fromPhone||"","tel","05xxxxxxxx")}</div>
     <div class="two">${F("g_to","إلى (المُهدى لها)",g.to||"")}${F("g_toPhone","رقمها",giftPhone(g.to)||g.toPhone||"","tel","05xxxxxxxx")}</div>
+    ${F("g_cardName","الاسم على الكارد (إذا يختلف)",giftCardName(g)===g.to?"":giftCardName(g),"text","مثلًا: بدرية بس")}
     ${svcPick("g_service", g.service||"", GIFT_SVCS)}
     ${id ? `<div class="two">${F("g_sent","تاريخ الإرسال",g.sent||"","date")}${F("g_used","تاريخ الاستخدام",g.used||"","date")}</div>
     ${S("g_part","استخدمت جزء بس؟",g.part||"",[["","لا"],["مساج","استخدمت المساج (باقي المانيكير)"],["أظافر","استخدمت الأظافر (باقي المساج)"]])}` : F("g_sent","تاريخ الإرسال",g.sent||"","date")}
@@ -973,6 +974,7 @@ async function saveGift(id){
   if(!val("g_sent")){ toast("اختاري تاريخ الإرسال"); return; }
   const old = DB.gifts.find(x => x.id === id) || {};
   const n = {...old, id: id || uid(), _src: val("g_src"), type: val("g_type"), from: val("g_from"), to, service: val("g_service"), sent: val("g_sent"), used: val("g_used"), part: val("g_part")};
+  { const cn = val("g_cardName"), cur = (DB.giftmeta || []).find(x => x.id === n.id); if(cn || cur) upsert("giftmeta", {id: n.id, cardName: cn}); }
   if(n.sent !== old.sent) n.expires = "";
   if(!n.no) n.no = nextGiftNo();
   saveGiftClient(n.from, val("g_fromPhone")); saveGiftClient(n.to, val("g_toPhone"));
@@ -1036,7 +1038,7 @@ async function cardInside(g){
   const c = document.createElement("canvas"); c.width = CW*CS; c.height = CH*CS;
   const x = c.getContext("2d"); x.imageSmoothingQuality = "high"; x.drawImage(img, 0, 0, c.width, c.height);
   x.scale(CS, CS);
-  [g.to, g.from, g.service, g.no].forEach((v, i) => {
+  [giftCardName(g), g.from, g.service, g.no].forEach((v, i) => {
     v = String(v || "").trim(); if(!v) return;
     const room = (L.x1 - L.x0[i]) - 8;
     const cx = L.cx ? L.cx[i] : (L.x0[i] + L.x1) / 2, base = L.baseY ? L.baseY[i] : L.lineY[i] - 8;
@@ -1070,6 +1072,7 @@ function enName(ar){
 }
 function setEnName(ar, en){ const m = store.get("nov_en_names", {}); m[String(ar||"").trim()] = String(en||"").trim(); store.set("nov_en_names", m);
   if(SAMPLE && SAMPLE.cardPdf && !SAMPLE.upC) SAMPLE.cardPdf = new File([SAMPLE.cardPdf], giftPdfName(SAMPLE.g), {type:"application/pdf"}); toast("انحفظ ✓"); }
+const giftCardName = g => ((DB.giftmeta || []).find(x => x.id === g.id) || {}).cardName || g.to || "";
 const giftPdfName = g => `Gift Card For ${enName(g.to)}🎁✨.pdf`;
 function recipientMsg(g){
   const t = (DB.messages.find(m => m.title === "رسالة مع القيفت كارد") || {}).text || "";
@@ -1744,7 +1747,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-06i";
+const BUILD = "2026-12-06j";
 let lastVerCheck = 0, newBuild = "";
 function goNewBuild(){ if(newBuild) location.replace(location.pathname + "?v=" + encodeURIComponent(newBuild) + location.hash); }
 async function checkVersion(){
