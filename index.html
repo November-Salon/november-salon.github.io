@@ -403,7 +403,7 @@ function setSync(s){
   syncState = s; const el = $("#sync");
   el.className = "sync" + (s === "off" ? " off" : "");
   el.onclick = null; el.style.cssText = "";
-  if(s === "ok") el.textContent = "✓ متزامن مع قوقل شيت";
+  if(s === "ok") { let v = ""; try{ v = " · نسخة " + BUILD.slice(5).replace("-","/"); }catch(e){} el.textContent = "✓ متزامن مع قوقل شيت" + v; }
   else if(s === "off") el.textContent = "ما فيه اتصال، التعديلات محفوظة وبتنرسل لما يرجع النت";
   else {
     el.innerHTML = "⚠️ التطبيق مو مربوط بقوقل شيت، فما تطلع بياناتكم.<br><b>اضغطي هنا وحطي رابط الربط</b>";
@@ -1741,7 +1741,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-06f";
+const BUILD = "2026-12-06g";
 let lastVerCheck = 0;
 async function checkVersion(){
   if(Date.now() - lastVerCheck < 60000 || sheetOpen) return; lastVerCheck = Date.now();
