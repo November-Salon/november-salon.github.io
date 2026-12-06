@@ -6,6 +6,7 @@
  * - تبويبات «هدايا نوفمبر» و«طلبات العملاء» و«مشاهير Ad» يقرأها التطبيق ويكتب فيها مباشرة.
  *   (ينضاف عمود مخفي اسمه id في آخرها، لا تحذفينه)
  * - باقي بيانات التطبيق تنحفظ في تبويبات مخفية تنضاف تلقائيًا.
+ * - بعد اللصق شغّلي setup مرة وحدة (تجهز الإشعارات والصلاحيات)، وبعدين Deploy ← Manage deployments ← New version.
  */
 
 const EVENT_COLS = { appointments: true, occasions: true };
@@ -45,13 +46,52 @@ const MAPPED_NAMES = {};
 Object.keys(MAPPED).forEach(function (c) { MAPPED[c].sheets.forEach(function (d) { MAPPED_NAMES[d.name] = true; }); });
 
 function doGet(e) {
-  return out_(handle_({ action: (e && e.parameter && e.parameter.action) || 'all' }));
+  const p = (e && e.parameter) || {};
+  const pr = pushAction_({ action: p.action, since: p.since }); if (pr) return out_(pr);
+  return out_(handle_({ action: p.action || 'all' }));
 }
 
 function doPost(e) {
   let req;
   try { req = JSON.parse(e.postData.contents); } catch (err) { return out_({ ok: false, error: 'bad json' }); }
+  if (req.action === 'ai') return out_(ai_(req));
+  if (['vapid', 'inbox', 'pushsub', 'pushtest'].indexOf(req.action) > -1) { try { return out_(pushAction_(req)); } catch (err) { return out_({ ok: false, error: String(err) }); } }
   return out_(handle_(req));
+}
+
+/* ---------------- الاستوديو: الذكاء الاصطناعي (Gemini) ----------------
+   المفتاح ما ينكتب هنا. يُحفظ في: إعدادات المشروع > خصائص النص البرمجي (Script properties)
+   باسم GEMINI_KEY. واختياري GEMINI_MODEL لتغيير النموذج. */
+function ai_(req) {
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const key = props.getProperty('GEMINI_KEY');
+    if (!key) return { ok: false, error: 'no_key' };
+    const contents = (req.messages || []).slice(-30).map(function (m) {
+      return { role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: String(m.content || '').slice(0, 30000) }] };
+    });
+    if (!contents.length) return { ok: false, error: 'empty' };
+    if (req.image && req.image.data) contents[contents.length - 1].parts.push({ inline_data: { mime_type: String(req.image.mime || 'image/jpeg'), data: String(req.image.data) } });
+    const body = { contents: contents, generationConfig: { temperature: 0.9, maxOutputTokens: 6000 } };
+    if (req.system) body.systemInstruction = { parts: [{ text: String(req.system).slice(0, 80000) }] };
+    const models = [props.getProperty('GEMINI_MODEL'), 'gemini-3.5-flash', 'gemini-2.5-flash'].filter(String);
+    let last = '';
+    for (let i = 0; i < models.length; i++) {
+      const r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(models[i]) + ':generateContent', {
+        method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': key }, payload: JSON.stringify(body), muteHttpExceptions: true });
+      const code = r.getResponseCode();
+      let j = {}; try { j = JSON.parse(r.getContentText() || '{}'); } catch (err) {}
+      if (code === 404) { last = 'gemini_404'; continue; }
+      if (code !== 200) return { ok: false, error: 'gemini_' + code, detail: (j.error && j.error.message) ? String(j.error.message).slice(0, 300) : '' };
+      const c = (j.candidates || [])[0];
+      const text = c && c.content && c.content.parts ? c.content.parts.map(function (p) { return p.text || ''; }).join('') : '';
+      if (!text) return { ok: false, error: 'empty_answer', detail: c && c.finishReason ? String(c.finishReason) : '' };
+      return { ok: true, text: text, model: models[i] };
+    }
+    return { ok: false, error: last || 'no_model' };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
 }
 
 function out_(obj) {
@@ -452,4 +492,206 @@ function deleteEvent_(id) {
 function setup() {
   SpreadsheetApp.getActiveSpreadsheet().getName();
   CalendarApp.getDefaultCalendar().getName();
+  setupPush();
+}
+
+/* شغّليه مرة وحدة بعد لصق الكود: يطلب الصلاحية ويجرب الاتصال بـ Gemini */
+function testAI() { Logger.log(JSON.stringify(ai_({ messages: [{ role: "user", content: "قولي: نوفمبر جاهز" }] }))); }
+
+/* ---------------- إشعارات التطبيق (Web Push) ----------------
+   ما يحتاج أي خدمة خارجية ولا مفتاح منك: المفتاح ينصنع تلقائي وينحفظ في Script properties. */
+const P256 = {
+  p: BigInt('0xffffffff00000001000000000000000000000000ffffffffffffffffffffffff'),
+  n: BigInt('0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551'),
+  a: BigInt(-3),
+  gx: BigInt('0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296'),
+  gy: BigInt('0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5')
+};
+function pmod_(a, m) { const r = a % m; return r < 0n ? r + m : r; }
+function pinv_(a, m) { let t = 0n, nt = 1n, r = m, nr = pmod_(a, m); while (nr) { const q = r / nr; [t, nt] = [nt, t - q * nt]; [r, nr] = [nr, r - q * nr]; } return pmod_(t, m); }
+function pdbl_(P) { // Jacobian
+  if (!P || P[1] === 0n) return null; const p = P256.p; const [X, Y, Z] = P;
+  const YY = Y * Y % p, S = 4n * X * YY % p, ZZ = Z * Z % p, M = pmod_(3n * (X - ZZ) * (X + ZZ), p);
+  const X3 = pmod_(M * M - 2n * S, p), Y3 = pmod_(M * (S - X3) - 8n * YY * YY, p), Z3 = 2n * Y * Z % p; return [X3, Y3, Z3];
+}
+function padd_(P, Q) {
+  if (!P) return Q; if (!Q) return P; const p = P256.p;
+  const Z1Z1 = P[2] * P[2] % p, Z2Z2 = Q[2] * Q[2] % p;
+  const U1 = P[0] * Z2Z2 % p, U2 = Q[0] * Z1Z1 % p, S1 = P[1] * Q[2] % p * Z2Z2 % p, S2 = Q[1] * P[2] % p * Z1Z1 % p;
+  if (U1 === U2) return S1 === S2 ? pdbl_(P) : null;
+  const H = pmod_(U2 - U1, p), R = pmod_(S2 - S1, p), HH = H * H % p, HHH = H * HH % p, V = U1 * HH % p;
+  const X3 = pmod_(R * R - HHH - 2n * V, p), Y3 = pmod_(R * (V - X3) - S1 * HHH, p), Z3 = P[2] * Q[2] % p * H % p; return [X3, Y3, Z3];
+}
+function pmul_(k) {
+  let R = null, A = [P256.gx, P256.gy, 1n];
+  while (k > 0n) { if (k & 1n) R = padd_(R, A); A = pdbl_(A); k >>= 1n; }
+  const zi = pinv_(R[2], P256.p), zi2 = zi * zi % P256.p; return [R[0] * zi2 % P256.p, R[1] * zi2 % P256.p * zi % P256.p];
+}
+function b2n_(b) { let n = 0n; for (let i = 0; i < b.length; i++) n = (n << 8n) | BigInt(b[i] & 255); return n; }
+function n2b_(n, len) { const b = []; for (let i = len - 1; i >= 0; i--) { b[i] = Number(n & 255n); n >>= 8n; } return b; }
+function sb_(b) { return b.map(function (x) { x &= 255; return x > 127 ? x - 256 : x; }); } // لصيغة Apps Script
+function sha256_(bytes) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, sb_(bytes)).map(function (x) { return x & 255; }); }
+function hmac_(key, msg) { return Utilities.computeHmacSha256Signature(sb_(msg), sb_(key)).map(function (x) { return x & 255; }); }
+function b64u_(bytes) { return Utilities.base64EncodeWebSafe(sb_(bytes)).replace(/=+$/, ''); }
+function strBytes_(s) { return Utilities.newBlob(s).getBytes().map(function (x) { return x & 255; }); }
+function ecdsaSign_(d, msgBytes) { // RFC 6979
+  const n = P256.n, h1 = sha256_(msgBytes), x = n2b_(d, 32), hm = n2b_(pmod_(b2n_(h1), n), 32);
+  let V = new Array(32).fill(1), K = new Array(32).fill(0);
+  K = hmac_(K, V.concat([0], x, hm)); V = hmac_(K, V); K = hmac_(K, V.concat([1], x, hm)); V = hmac_(K, V);
+  while (true) {
+    V = hmac_(K, V); const k = b2n_(V);
+    if (k > 0n && k < n) {
+      const r = pmod_(pmul_(k)[0], n);
+      const s = pmod_(pinv_(k, n) * (b2n_(h1) + r * d), n);
+      if (r && s) return n2b_(r, 32).concat(n2b_(s, 32));
+    }
+    K = hmac_(K, V.concat([0])); V = hmac_(K, V);
+  }
+}
+function vapidKeys_() {
+  const props = PropertiesService.getScriptProperties();
+  let d = props.getProperty('VAPID_D'), pub = props.getProperty('VAPID_PUB');
+  if (!d || !pub) {
+    const seed = strBytes_(Utilities.getUuid() + Utilities.getUuid() + Utilities.getUuid() + Date.now() + Math.random());
+    const dn = pmod_(b2n_(sha256_(seed)), P256.n - 1n) + 1n;
+    const Q = pmul_(dn);
+    d = dn.toString(16); pub = b64u_([4].concat(n2b_(Q[0], 32), n2b_(Q[1], 32)));
+    props.setProperty('VAPID_D', d); props.setProperty('VAPID_PUB', pub);
+  }
+  return { d: BigInt('0x' + d), pub: pub };
+}
+function vapidAuth_(endpoint) {
+  const k = vapidKeys_(), aud = endpoint.match(/^https:\/\/[^/]+/)[0];
+  const head = b64u_(strBytes_(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
+  const body = b64u_(strBytes_(JSON.stringify({ aud: aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: 'https://november-salon.github.io/' })));
+  const sig = b64u_(ecdsaSign_(k.d, strBytes_(head + '.' + body)));
+  return 'vapid t=' + head + '.' + body + '.' + sig + ', k=' + k.pub;
+}
+
+/* ---- إعدادات الإشعارات (أوقات بتوقيت الرياض) ---- */
+const PUSH_DAILY_HOUR = 13;   // ملخص مهام اليوم الساعة ١ الظهر (قبل الدوام)
+const PUSH_EVENING_HOUR = 21; // تذكير تأكيد مواعيد بكرة الساعة ٩ الليل
+const PUSH_LOC_BEFORE = 120;  // قبل الموعد بساعتين إذا ما وصل اللوكيشن
+const PUSH_REVIEW_AFTER = 30; // بعد نهاية الموعد بنص ساعة إذا ما انرسلت رسالة التقييم
+
+function pushSubsSheet_() { return pushSheet_('_pushsubs', ['id', 'endpoint', 'device', 'at']); }
+function pushQSheet_() { return pushSheet_('_pushq', ['id', 'at', 'title', 'body', 'url']); }
+function pushSheet_(name, head) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(name);
+  if (!sh) { sh = ss.insertSheet(name, ss.getSheets().length); sh.getRange(1, 1, 1, head.length).setValues([head]); try { sh.hideSheet(); } catch (e) {} }
+  return sh;
+}
+function pushAction_(req) {
+  if (req.action === 'vapid') return { ok: true, key: vapidKeys_().pub };
+  if (req.action === 'inbox') {
+    const since = Number(req.since) || 0, floor = Date.now() - 6 * 3600000;
+    const rows = pushQSheet_().getDataRange().getValues().slice(1)
+      .filter(function (r) { return Number(r[1]) > Math.max(since, floor); })
+      .map(function (r) { return { id: String(r[0]), at: Number(r[1]), title: String(r[2]), body: String(r[3]), url: String(r[4] || '') }; });
+    return { ok: true, items: rows.slice(-4) };
+  }
+  if (req.action === 'pushsub') {
+    const s = req.sub || {}; if (!/^https:\/\//.test(String(s.endpoint || ''))) return { ok: false, error: 'bad sub' };
+    const sh = pushSubsSheet_(), vals = sh.getDataRange().getValues();
+    for (let i = 1; i < vals.length; i++) if (vals[i][1] === s.endpoint) { sh.getRange(i + 1, 3, 1, 2).setValues([[String(req.device || ''), new Date()]]); return { ok: true }; }
+    sh.appendRow([Utilities.getUuid().slice(0, 8), s.endpoint, String(req.device || ''), new Date()]);
+    return { ok: true };
+  }
+  if (req.action === 'pushtest') { return { ok: true, sent: pushSend_([{ title: '🔔 نوفمبر', body: 'الإشعارات شغالة ✓', url: '/' }]) }; }
+  return null;
+}
+/* يحفظ الإشعارات ويرسل تنبيه لكل الجوالات المسجلة. الجوال يسحب النص من الشيت */
+function pushSend_(notes) {
+  if (!notes.length) return 0;
+  const q = pushQSheet_(), now = Date.now();
+  notes.forEach(function (n, i) { q.appendRow([Utilities.getUuid().slice(0, 8), now + i, n.title, n.body, n.url || '/']); });
+  if (q.getLastRow() > 300) q.deleteRows(2, q.getLastRow() - 200);
+  const sh = pushSubsSheet_(), vals = sh.getDataRange().getValues();
+  let sent = 0;
+  for (let i = vals.length - 1; i >= 1; i--) {
+    const ep = String(vals[i][1] || ''); if (!ep) continue;
+    try {
+      const res = UrlFetchApp.fetch(ep, { method: 'post', payload: '', contentType: 'application/octet-stream', muteHttpExceptions: true,
+        headers: { TTL: '43200', Urgency: 'high', Authorization: vapidAuth_(ep) } });
+      const code = res.getResponseCode();
+      if (code === 404 || code === 410) sh.deleteRow(i + 1); else if (code < 300) sent++;
+      else console.log('push ' + code + ' ' + res.getContentText().slice(0, 200));
+    } catch (e) { console.log('push err ' + e); }
+  }
+  return sent;
+}
+function pushOnce_(tag) {
+  const props = PropertiesService.getScriptProperties();
+  let m = {}; try { m = JSON.parse(props.getProperty('PUSH_SENT') || '{}'); } catch (e) {}
+  if (m[tag]) return false;
+  const cut = Date.now() - 4 * 86400000; Object.keys(m).forEach(function (k) { if (m[k] < cut) delete m[k]; });
+  m[tag] = Date.now(); props.setProperty('PUSH_SENT', JSON.stringify(m)); return true;
+}
+function arNum_(n) { return String(n).replace(/\d/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[d]; }); }
+function hm12_(t) { const m = String(t || '').match(/^(\d{1,2}):(\d{2})/); if (!m) return ''; let h = Number(m[1]) % 12 || 12; return arNum_(h + ':' + m[2]); }
+function genericRows_(name) { const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name); return sh ? readAll_(sh) : []; }
+const PUSH_FIRST = function (s) { return String(s || '').trim().split(/\s+/)[0] || ''; };
+
+/* يشتغل تلقائي كل ١٥ دقيقة (من setupPush) */
+function pushTick() {
+  const now = new Date(), f = function (p) { return Utilities.formatDate(now, TZ, p); };
+  const ymd = f('yyyy-MM-dd'), hour = Number(f('H')), dow = Number(f('u')); // 1=الاثنين … 7=الأحد
+  const tomorrow = Utilities.formatDate(new Date(now.getTime() + 86400000), TZ, 'yyyy-MM-dd');
+  const appts = genericRows_('appointments').filter(function (a) { return a.date; });
+  const notes = [];
+  const isOn = function (a, k) { return a[k] && String(a[k]) !== 'false'; };
+
+  // ١) ملخص مهام اليوم (الاثنين-السبت)
+  if (dow !== 7 && hour >= PUSH_DAILY_HOUR && pushOnce_('daily-' + ymd)) {
+    const todays = appts.filter(function (a) { return a.date === ymd; }).sort(function (a, b) { return String(a.time).localeCompare(String(b.time)); });
+    const lines = [];
+    lines.push(todays.length ? '💜 مواعيد اليوم ' + arNum_(todays.length) + ': ' + todays.map(function (a) { return PUSH_FIRST(a.client) + ' ' + hm12_(a.time); }).join('، ') : '💜 ما فيه مواعيد اليوم');
+    const content = ['تيك توك', 'ستوري انستا']; if ([2, 4, 6].indexOf(dow) > -1) content.push('بوست انستا');
+    lines.push('📱 ' + content.join(' + '));
+    if (dow === 6) lines.push('🔄 تبادل التحديثات');
+    const upcoming = appts.filter(function (a) { return a.date >= ymd; });
+    const noConf = upcoming.filter(function (a) { return !isOn(a, 's_confirmed'); }).length;
+    const noLoc = upcoming.filter(function (a) { return !isOn(a, 's_location'); }).length;
+    if (noConf) lines.push('✉️ ' + arNum_(noConf) + ' تأكيد ما انرسل');
+    if (noLoc) lines.push('📍 ' + arNum_(noLoc) + ' بدون لوكيشن');
+    const meta = genericRows_('giftmeta'), unsent = meta.filter(function (m) { return m.unsent === 'نعم'; }).length;
+    if (unsent) lines.push('🎁 ' + arNum_(unsent) + ' قيفت كارد لم ترسل');
+    const tasks = genericRows_('tasks').filter(function (t) { return t.text && String(t.done) !== 'true'; }).length;
+    if (tasks) lines.push('☑️ ' + arNum_(tasks) + ' مهام باقية بقائمة المهام');
+    if (dow === 6) {
+      const ss = SpreadsheetApp.getActiveSpreadsheet();
+      const soon = mappedRead_(ss, 'gifts').filter(function (g) {
+        if (g.used && !g.part) return false; const e = String(g.expires || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(e)) return false;
+        const days = (at_(e).getTime() - now.getTime()) / 86400000; return days >= 0 && days <= 14; }).length;
+      if (soon) lines.push('⌛ ' + arNum_(soon) + ' قيفت كارد قربت تنتهي');
+      const wait = mappedRead_(ss, 'influencers').filter(function (x) { return String(x.status || '') === 'بانتظار الرد'; }).length;
+      if (wait) lines.push('⭐ ' + arNum_(wait) + ' مشاهير بانتظار الرد');
+    }
+    notes.push({ title: '📋 مهام اليوم', body: lines.join('\n'), url: '/' });
+  }
+  // ٢) لكل موعد اليوم: لوكيشن ناقص قبل بساعتين، ورسالة التقييم بعد النهاية
+  appts.filter(function (a) { return a.date === ymd && /^\d{1,2}:\d{2}/.test(String(a.time)); }).forEach(function (a) {
+    const start = at_(a.date, ('0' + a.time).slice(-5)), end = new Date(start.getTime() + (Number(a.duration) || 90) * 60000);
+    const minsTo = (start.getTime() - now.getTime()) / 60000, minsAfter = (now.getTime() - end.getTime()) / 60000;
+    if (!isOn(a, 's_location') && minsTo <= PUSH_LOC_BEFORE && minsTo > 0 && pushOnce_('loc-' + a.id))
+      notes.push({ title: '📍 لوكيشن ' + PUSH_FIRST(a.client) + ' ما وصل', body: 'موعدها ' + hm12_(a.time) + ' (' + (a.service || '') + ')، اطلبي اللوكيشن.', url: '/' });
+    if (!isOn(a, 's_review') && minsAfter >= PUSH_REVIEW_AFTER && minsAfter < 240 && pushOnce_('rev-' + a.id))
+      notes.push({ title: '⭐ رسالة التقييم لـ ' + PUSH_FIRST(a.client), body: 'خلص موعدها، أرسلي رسالة التقييم وقفلي الطلب في Fresha.', url: '/' });
+  });
+  // ٣) الساعة ٩ الليل: مواعيد بكرة اللي ما انرسل لها تأكيد
+  if (hour >= PUSH_EVENING_HOUR) {
+    const t = appts.filter(function (a) { return a.date === tomorrow && !isOn(a, 's_confirmed'); });
+    if (t.length && pushOnce_('conf-' + tomorrow))
+      notes.push({ title: '✉️ تأكيد مواعيد بكرة', body: t.map(function (a) { return PUSH_FIRST(a.client) + ' ' + hm12_(a.time); }).join('، ') + (t.length > 1 ? ' — ما انرسل لهم تأكيد.' : ' — ما انرسل لها تأكيد.'), url: '/' });
+  }
+  pushSend_(notes);
+}
+/** شغليها مرة وحدة: تجهز مفتاح الإشعارات وتشغل الفحص كل ١٥ دقيقة */
+function setupPush() {
+  vapidKeys_();
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'pushTick') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('pushTick').timeBased().everyMinutes(15).create();
+  UrlFetchApp.fetch('https://www.google.com', { muteHttpExceptions: true });
+  pushSubsSheet_(); pushQSheet_();
 }
