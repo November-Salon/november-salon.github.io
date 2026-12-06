@@ -808,7 +808,10 @@ function shareAddress(id){
 }
 function sendTpl(cid, mid){
   if(!mid) return; const c = DB.clients.find(x => x.id === cid), m = DB.messages.find(x => x.id === mid);
-  if(c && m) window.open(waLink(c.phone, m.text.replace("[الاسم]", c.name)), "_blank");
+  if(!c || !m) return;
+  const appts = DB.appointments.filter(a => a.clientId === cid).sort((a,b) => String(b.date||"9").localeCompare(String(a.date||"9")));
+  const up = appts.find(a => !a.date || a.date >= today()) || appts[0] || {};
+  window.open(waLink(c.phone, fillTpl(m.text, {...up, client: c.name, area: up.area || c.area})), "_blank");
 }
 
 async function shareFile(url, name, title){
@@ -1714,7 +1717,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-06a";
+const BUILD = "2026-12-06b";
 let lastVerCheck = 0;
 async function checkVersion(){
   if(Date.now() - lastVerCheck < 60000 || sheetOpen) return; lastVerCheck = Date.now();
