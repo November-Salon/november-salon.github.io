@@ -856,6 +856,9 @@ function fileCard(url, name, title, note){
 /* القيفت كارد */
 const GIFT_TYPES = ["كلاسيك","عروسة","يوم الأم","عيد","خطوبة","بيرثداي","تخرج","صداقة","فلنتاين","رجوع من سفر","شفاء مريض","ترقية","وظيفة","بيت جديد","مولودة بنت","مولود ولد","سيارة جديدة","حج","عمرة","إعلان"];
 const GIFT_SVCS = ["مساج ريلاكس (٦٠ د) / مانيكير","مساج ريلاكس (٦٠ د)","مانيكير","مانيكير سبا","مانيكير سبا + باديكير سبا","باقة البيرثداي"];
+/* هدايا العائلة (رنا، رهف، أمهم تغريد/توتو) دايم تنحسب «هدية من نوفمبر» */
+const GIFT_FAMILY = ["رنا","رنا الحارثي","رهف","رهف الحارثي","تغريد","تغريد القرشي","توتو"];
+const isFamilyGiver = n => GIFT_FAMILY.includes(String(n||"").replace(/\s+/g," ").trim());
 const giftExp = g => g.expires || addMonths(g.sent, 3);
 const giftMeta = id => (DB.giftmeta || []).find(x => x.id === id) || {};
 function setGiftMeta(id, patch){ upsert("giftmeta", {...giftMeta(id), id, ...patch}); }
@@ -971,6 +974,7 @@ function formGift(id, preset){
     <div class="meta" style="margin-top:6px">إذا ما رفعتي ملف، التطبيق يسويه تلقائي من التصميم بالأسماء ورقم البطاقة. بعد الحفظ تطلع لك أزرار الإرسال على الواتس.</div>
     ${actions(`saveGift('${id||""}')`, id?`remove('gifts','${id}');closeSheet()`:"")}`);
   if(id) showGiftFiles(id);
+  const gf = $("#g_from"); if(gf) gf.addEventListener("input", () => { if(isFamilyGiver(gf.value)) $("#g_src").value = "november"; });
 }
 async function showGiftFiles(id){
   const el = $("#g_curFiles"); if(!el) return;
@@ -987,7 +991,7 @@ async function saveGift(id){
   const to = val("g_to"); if(!to){ toast("اكتبي اسم المستلمة"); return; }
   if(!val("g_sent")){ toast("اختاري تاريخ الإرسال"); return; }
   const old = DB.gifts.find(x => x.id === id) || {};
-  const n = {...old, id: id || uid(), _src: val("g_src"), type: val("g_type"), from: val("g_from"), to, service: val("g_service"), sent: val("g_sent"), used: val("g_used"), part: val("g_part")};
+  const n = {...old, id: id || uid(), _src: isFamilyGiver(val("g_from")) ? "november" : val("g_src"), type: val("g_type"), from: val("g_from"), to, service: val("g_service"), sent: val("g_sent"), used: val("g_used"), part: val("g_part")};
   { const cn = val("g_cardName"), un = val("g_unsent"), cur = giftMeta(n.id); if(cn || un || cur.id) setGiftMeta(n.id, {cardName: cn, unsent: un}); }
   if(n.sent !== old.sent) n.expires = "";
   if(!n.no) n.no = nextGiftNo();
@@ -1768,7 +1772,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-06m";
+const BUILD = "2026-12-06n";
 let lastVerCheck = 0, newBuild = "";
 function goNewBuild(){ if(newBuild) location.replace(location.pathname + "?v=" + encodeURIComponent(newBuild) + location.hash); }
 async function checkVersion(){
