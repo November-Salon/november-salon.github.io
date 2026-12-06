@@ -209,8 +209,8 @@ services: [
  ["n2","nails","مانيكير سبا","Spa Manicure","نفس الكلاسيك + سكراب مقشر + مساج ١٠ دقايق. (الطلاء منفصل)","130",""],
  ["n3","nails","باديكير كلاسيك","Classic Pedicure","تنظيف، قص، إزالة الجلد الزائد، برد وتشكيل، ومساج خفيف ٥ دقايق.","100",""],
  ["n4","nails","باديكير سبا","Spa Pedicure","نفس الكلاسيك + سكراب مقشر + مساج ١٠ دقايق.","130",""],
- ["n5","nails","مانيكير + باديكير كلاسيك","Classic Mani + Pedi","","189",""],
- ["n6","nails","مانيكير + باديكير سبا","Spa Mani + Pedi","","249",""],
+ ["n5","nails","مانيكير كلاسيك + باديكير كلاسيك","Classic Mani + Pedi","","189",""],
+ ["n6","nails","مانيكير سبا + باديكير سبا","Spa Mani + Pedi","","249",""],
  ["n7","nails","تركيب أظافر","Nail Extensions","","159",""],
  ["n8","nails","طلاء عادي","Regular Polish","خدمة منفصلة، تنضاف مع أي مانيكير أو باديكير.","35",""],
  ["n9","nails","فرنش","French Finish","","50",""],
@@ -238,9 +238,9 @@ services: [
  ["b2","occasions","بيرثداي: مساج استرخاء ٦٠ د","Birthday","+ كارد تهنئة، طوق، شال، وردة واحتفال بسيط من فريقنا. الموسيقى اختيارية ومجانية.","289",""],
  ["b3","occasions","بيرثداي: مساج استرخاء ٦٠ د + مانيكير كلاسيك","Birthday","+ كارد تهنئة، طوق، شال، وردة واحتفال بسيط من فريقنا. الموسيقى اختيارية ومجانية.","369",""],
  ["g1","occasions","تخرج: مانيكير سبا","Graduation","+ كارد تهنئة، طوق، شال، وردة واحتفال بسيط من فريقنا. الموسيقى اختيارية ومجانية.","159",""],
- ["g2","occasions","تخرج: مانيكير + باديكير سبا","Graduation","+ كارد تهنئة، طوق، شال، وردة واحتفال بسيط من فريقنا. الموسيقى اختيارية ومجانية.","279",""],
+ ["g2","occasions","تخرج: مانيكير سبا + باديكير سبا","Graduation","+ كارد تهنئة، طوق، شال، وردة واحتفال بسيط من فريقنا. الموسيقى اختيارية ومجانية.","279",""],
  ["g3","occasions","تخرج: مساج استرخاء ٦٠ د + مانيكير كلاسيك","Graduation","+ كارد تهنئة، طوق، شال، وردة واحتفال بسيط من فريقنا. الموسيقى اختيارية ومجانية.","369",""],
- ["w1","occasions","عروس: مانيكير + باديكير سبا","Bride","+ كارد تهنئة، طوق، شال، طرحة، وردة وزفة بسيطة من فريقنا. الموسيقى اختيارية ومجانية.","279",""],
+ ["w1","occasions","عروس: مانيكير سبا + باديكير سبا","Bride","+ كارد تهنئة، طوق، شال، طرحة، وردة وزفة بسيطة من فريقنا. الموسيقى اختيارية ومجانية.","279",""],
  ["w2","occasions","عروس: مساج استرخاء + سبا الأظافر","Bride","مساج ٦٠ دقيقة + مانيكير وباديكير سبا + كارد تهنئة، طوق، شال، طرحة، وردة وزفة بسيطة من فريقنا. الموسيقى اختيارية ومجانية.","499",""],
  ["w3","occasions","عروس: باقة نوفمبر المميزة","Bride","مساج ٩٠ دقيقة + مانيكير وباديكير سبا + كارد تهنئة، طوق، شال، طرحة، وردة وزفة بسيطة من فريقنا. الموسيقى اختيارية ومجانية.","619",""]
 ].map(([id,cat,name,en,desc,price,price2],i)=>({id:"svc-"+id,cat,name,en,desc,price,price2,order:String(i)})),
@@ -635,7 +635,13 @@ function autoGift(a){
 function useGiftAuto(g, part, a){
   upsert("gifts", {...g, used: g.used || a.date || today(), part, status: part ? "صالحة وباقي " + (part.includes("مساج") ? "مانيكير" : "مساج") : "مستخدمة"});
 }
+/* الاسم الأول فقط، والخدمة باسمها الكامل (مانيكير سبا + باديكير سبا) */
+const firstName = n => String(n||"").trim().split(/\s+/)[0] || "";
+function svcFull(t){
+  return String(t||"").replace(/مانيكير\s*(?:\+|و)\s*باديكير\s+(سبا|كلاسيك)/g, "مانيكير $1 + باديكير $1").replace(/،\s*/g, " + ");
+}
 function fillTpl(text, a){
+  a = {...a, client: firstName(a.client), service: svcFull(a.service)};
   return String(text).replace(/\[الاسم\]/g, a.client || "")
     .replace(/(الخدمة: )\[ \]/, "$1" + (a.service || ""))
     .replace(/(اليوم: )\[ \]/, "$1" + niceDate(a.date))
@@ -817,10 +823,11 @@ function previewTpl(cid, mid){
   const box = document.getElementById("tplPrev"); if(!box) return;
   if(!mid){ box.innerHTML = ""; return; }
   box.innerHTML = `<div class="card" style="margin-top:8px"><div class="meta">شوفي الرسالة، وتقدرين تعدلين عليها قبل الإرسال:</div>
-    <textarea class="inp" id="tplText" style="min-height:220px;margin-top:6px" oninput="tplLink('${jsq(cid)}')">${esc(tplText(cid, mid))}</textarea>
+    <textarea class="inp" id="tplText" style="min-height:220px;margin-top:6px;overflow:hidden" oninput="tplLink('${jsq(cid)}');this.style.height='auto';this.style.height=this.scrollHeight+'px'">${esc(tplText(cid, mid))}</textarea>
     <div class="btns" style="margin-top:8px"><a class="btn wa" id="tplSend" style="flex:2" target="_blank" rel="noopener" href="#">${I.wa} أرسليها بالواتس</a>
       <button class="btn soft" onclick="copy(val('tplText')).then(()=>toast('انسخت ✓'))">نسخ</button>
       <button class="btn ghost" onclick="document.getElementById('tplPrev').innerHTML=''">✕ رجوع</button></div></div>`;  tplLink(cid);
+  const ta = document.getElementById("tplText"); if(ta){ ta.style.height = "auto"; ta.style.height = ta.scrollHeight + 4 + "px"; }
   setTimeout(() => box.scrollIntoView({behavior:"smooth", block:"start"}), 50);
 }
 function tplLink(cid){ const c = DB.clients.find(x => x.id === cid), a = document.getElementById("tplSend"), t = document.getElementById("tplText"); if(c && a && t) a.href = waLink(c.phone, t.value); }
@@ -1553,6 +1560,7 @@ function fillApptClient(name){
   if(c.doorPhoto && !val("c_door_photo")) setDoor(c.doorPhoto);
 }
 function bookingMsg(name, service){
+  name = firstName(name); service = svcFull(service);
   return "مساء الخير " + name + " 💜\nيسعدنا اختيارك صالون نوفمبر ✨\n\nالخدمة: " + service + "\n\nعشان نجهز لزيارتك، لطفاً أرسلي لنا:\nاللوكيشن ورقم البيت وصورة للمدخل إن وجدت\n\nننتظرك بكل حُب ✨";
 }
 function sendBookingMsg(){
@@ -1733,7 +1741,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-06d";
+const BUILD = "2026-12-06e";
 let lastVerCheck = 0;
 async function checkVersion(){
   if(Date.now() - lastVerCheck < 60000 || sheetOpen) return; lastVerCheck = Date.now();
