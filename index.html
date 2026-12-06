@@ -1511,6 +1511,8 @@ function formAppt(id, clientId, preset){
     ${svcPick("a_service", a.service||"")}
     ${S("a_dur","المدة (عشان الكالندر)", a.duration||"60", durOptions(a.duration||"60"))}
     ${F("a_phone","رقم الجوال", a.phone || (c0 && c0.phone) || "", "tel", "05xxxxxxxx")}
+    <button type="button" class="btn wa block" style="margin-top:8px" onclick="sendBookingMsg()">${I.wa} أرسلي لها رسالة الحجز</button>
+    <div class="meta">تفتح الواتس على رقمها والرسالة جاهزة باسمها وخدمتها.</div>
     <div class="two">${F("a_area","الحي", a.area || (c0 && c0.area) || "")}${F("c_door","رقم الباب / الشقة", (c0 && c0.door) || "")}</div>
     ${F("c_loc","رابط اللوكيشن (قوقل ماب)", (c0 && c0.location) || "", "url", "الصقي رابط اللوكيشن اللي أرسلته")}
     <div class="btns" style="margin-top:6px"><button class="btn sm soft" onclick="openMap()">🗺️ افتحيه بقوقل ماب</button>
@@ -1530,6 +1532,16 @@ function fillApptClient(name){
   const c = DB.clients.find(x => x.name === String(name).trim()); if(!c) return;
   [["a_phone","phone"],["a_area","area"],["c_door","door"],["c_loc","location"],["c_entry","entry"],["c_health","health"]].forEach(([el,k]) => { const e = document.getElementById(el); if(e && !e.value && c[k]) e.value = c[k]; });
   if(c.doorPhoto && !val("c_door_photo")) setDoor(c.doorPhoto);
+}
+function bookingMsg(name, service){
+  return "مساء الخير " + name + " 💜\nيسعدنا اختيارك صالون نوفمبر ✨\n\nالخدمة: " + service + "\n\nعشان نجهز لزيارتك، لطفاً أرسلي لنا:\nاللوكيشن ورقم البيت وصورة للمدخل إن وجدت\n\nننتظرك بكل حُب ✨";
+}
+function sendBookingMsg(){
+  const name = val("a_client"), phone = val("a_phone"), svc = val("a_service");
+  if(!name) return toast("اكتبي اسمها أول");
+  if(!phoneIntl(phone)) return toast("اكتبي رقم جوالها أول");
+  if(!svc) return toast("اختاري الخدمة أول");
+  window.open(waLink(phone, bookingMsg(name, svc)), "_blank");
 }
 function saveAppt(id){
   const name = val("a_client"); if(!name){ toast("اكتبي اسم العميلة"); return; }
@@ -1702,7 +1714,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-02f";
+const BUILD = "2026-12-06a";
 let lastVerCheck = 0;
 async function checkVersion(){
   if(Date.now() - lastVerCheck < 60000 || sheetOpen) return; lastVerCheck = Date.now();
