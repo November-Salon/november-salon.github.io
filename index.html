@@ -1456,6 +1456,7 @@ function openSheet(html){
 function closeSheet(fromPop){
   if(!sheetOpen) return;
   $("#overlay").classList.remove("show"); $("#sheet").classList.remove("show"); sheetOpen = false;
+  if(newBuild) setTimeout(goNewBuild, 300);
 }
 window.addEventListener("popstate", () => {
   const z = document.getElementById("zoomBox"); if(z) z.remove();
@@ -1741,14 +1742,16 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-06g";
-let lastVerCheck = 0;
+const BUILD = "2026-12-06h";
+let lastVerCheck = 0, newBuild = "";
+function goNewBuild(){ if(newBuild) location.replace(location.pathname + "?v=" + encodeURIComponent(newBuild) + location.hash); }
 async function checkVersion(){
-  if(Date.now() - lastVerCheck < 60000 || sheetOpen) return; lastVerCheck = Date.now();
+  if(Date.now() - lastVerCheck < 30000) return; lastVerCheck = Date.now();
   try{ const t = await (await fetch(location.pathname + "?v=" + Date.now(), {cache:"no-store"})).text();
-    const m = t.match(/const BUILD = "([^"]+)"/); if(m && m[1] !== BUILD) location.replace(location.pathname + "?v=" + encodeURIComponent(m[1]) + location.hash); }catch(e){}
+    const m = t.match(/const BUILD = "([^"]+)"/); if(m && m[1] !== BUILD){ newBuild = m[1]; if(!sheetOpen) goNewBuild(); } }catch(e){}
 }
-setInterval(() => { if(document.visibilityState === "visible" && !sheetOpen){ pull(); checkVersion(); } }, 15000);
+setInterval(() => { if(document.visibilityState === "visible"){ checkVersion(); if(!sheetOpen) pull(); } }, 15000);
+setTimeout(checkVersion, 2000);
 document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible") checkVersion(); });
 document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible") pull(); });
 window.addEventListener("online", () => pull());
