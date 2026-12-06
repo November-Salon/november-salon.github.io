@@ -744,8 +744,8 @@ function showClient(id){
     ${c.pref?`<label class="f">تفضيلاتها</label><div class="card"><p style="margin:0">${esc(c.pref)}</p></div>`:""}
     ${c.source?`<div class="meta">عرفتنا من: ${esc(c.source)}</div>`:""}
     ${c.phone?`<label class="f">أرسلي لها رسالة جاهزة</label>
-      <select class="inp" onchange="sendTpl('${jsq(c.id)}', this.value); this.value=''">
-      <option value="">اختاري الرسالة…</option>${msgs.map(m => `<option value="${m.id}">${esc(m.title)}</option>`).join("")}</select>`:""}
+      <select class="inp" onchange="previewTpl('${jsq(c.id)}', this.value)">
+      <option value="">اختاري الرسالة…</option>${msgs.map(m => `<option value="${m.id}">${esc(m.title)}</option>`).join("")}</select><div id="tplPrev"></div>`:""}
     ${c.notes?`<label class="f">ملاحظاتها</label><div class="card"><p style="margin:0">${esc(c.notes)}</p></div>`:""}
     ${c.feedback?`<label class="f">ملاحظات وشكاوى</label><div class="card"><p style="margin:0">${esc(c.feedback)}</p></div>`:""}
     <label class="f">مواعيدها (${AR(appts.length)})</label>
@@ -806,13 +806,27 @@ function shareAddress(id){
   const t = ["📍 عنوان " + c.name, c.area ? "الحي: " + c.area : "", c.door ? "الباب / الشقة: " + c.door : "", c.entry ? "المدخل: " + c.entry : "", c.location || ""].filter(Boolean).join("\n");
   window.open(waLink("", t), "_blank");
 }
-function sendTpl(cid, mid){
-  if(!mid) return; const c = DB.clients.find(x => x.id === cid), m = DB.messages.find(x => x.id === mid);
-  if(!c || !m) return;
+function tplText(cid, mid){
+  const c = DB.clients.find(x => x.id === cid), m = DB.messages.find(x => x.id === mid);
+  if(!c || !m) return "";
   const appts = DB.appointments.filter(a => a.clientId === cid).sort((a,b) => String(b.date||"9").localeCompare(String(a.date||"9")));
   const up = appts.find(a => !a.date || a.date >= today()) || appts[0] || {};
-  window.open(waLink(c.phone, fillTpl(m.text, {...up, client: c.name, area: up.area || c.area})), "_blank");
+  return fillTpl(m.text, {...up, client: c.name, area: up.area || c.area});
 }
+function previewTpl(cid, mid){
+  const box = document.getElementById("tplPrev"); if(!box) return;
+  if(!mid){ box.innerHTML = ""; return; }
+  box.innerHTML = `<div class="card" style="margin-top:8px"><div class="meta">شوفي الرسالة، وتقدرين تعدلين عليها قبل الإرسال:</div>
+    <textarea class="inp" id="tplText" style="min-height:220px;margin-top:6px">${esc(tplText(cid, mid))}</textarea>
+    <div class="btns" style="margin-top:8px"><button class="btn wa" style="flex:2" onclick="sendTplNow('${jsq(cid)}')">${I.wa} أرسليها بالواتس</button>
+      <button class="btn soft" onclick="copy(val('tplText')).then(()=>toast('انسخت ✓'))">نسخ</button>
+      <button class="btn ghost" onclick="document.getElementById('tplPrev').innerHTML=''">✕ رجوع</button></div></div>`;
+}
+function sendTplNow(cid){
+  const c = DB.clients.find(x => x.id === cid); const t = document.getElementById("tplText");
+  if(c && t) window.open(waLink(c.phone, t.value), "_blank");
+}
+function sendTpl(cid, mid){ const c = DB.clients.find(x => x.id === cid), t = tplText(cid, mid); if(c && t) window.open(waLink(c.phone, t), "_blank"); }
 
 async function shareFile(url, name, title){
   try{
@@ -1717,7 +1731,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-06b";
+const BUILD = "2026-12-06c";
 let lastVerCheck = 0;
 async function checkVersion(){
   if(Date.now() - lastVerCheck < 60000 || sheetOpen) return; lastVerCheck = Date.now();
