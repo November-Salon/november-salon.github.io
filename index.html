@@ -655,6 +655,7 @@ function fillTpl(text, a){
   return String(text).replace(/\[الاسم\]/g, a.client || "").replace(/\[الحي\]/g, a.area || "[الحي]")
     .replace(/(الخدمة: )\[ \]/, "$1" + (a.service || ""))
     .replace(/(اليوم: )\[ \]/, "$1" + niceDate(a.date))
+    .replace(/(اليوم والوقت: )\[ \]/, "$1" + [a.date ? niceDate(a.date) : "", a.time ? niceTime(a.time) : ""].filter(Boolean).join("، "))
     .replace(/(الوقت: )\[ \]/, "$1" + niceTime(a.time))
     .replace(/^(•?\s*الاسم:)[ \t]*$/m, "$1 " + (a.client || ""))
     .replace(/^(•?\s*اليوم والساعة:)[ \t]*$/m, "$1 " + niceDate(a.date) + (a.time ? "، " + niceTime(a.time) : ""))
@@ -1646,16 +1647,17 @@ function fillApptClient(name){
   [["a_phone","phone"],["a_area","area"],["c_door","door"],["c_loc","location"],["c_entry","entry"],["c_health","health"]].forEach(([el,k]) => { const e = document.getElementById(el); if(e && !e.value && c[k]) e.value = c[k]; });
   if(c.doorPhoto && !val("c_door_photo")) setDoor(c.doorPhoto);
 }
-function bookingMsg(name, service){
-  name = firstName(name); service = svcFull(service);
-  return "مساء الخير " + name + " 💜\nيسعدنا اختيارك صالون نوفمبر ✨\n\nالخدمة: " + service + "\n\nلطفاً زودينا باللوكيشن ورقم البيت، وصورة للمدخل إن وجدت\n\nننتظرك بكل حُب ✨";
+function bookingMsg(name, service, date, time){
+  service = svcFull(service);
+  const when = [date ? niceDate(date) : "", time ? niceTime(time) : ""].filter(Boolean).join("، ");
+  return "مساء الخير 💜\nيسعدنا اختيارك صالون نوفمبر ✨\n\nالخدمة: " + service + "\nاليوم والوقت: " + when + "\n\nلطفاً زودينا باللوكيشن ورقم البيت، وصورة للمدخل إن وجدت\n\nننتظرك بكل حُب ✨";
 }
 function sendBookingMsg(){
   const name = val("a_client"), phone = val("a_phone"), svc = val("a_service");
   if(!name) return toast("اكتبي اسمها أول");
   if(!phoneIntl(phone)) return toast("اكتبي رقم جوالها أول");
   if(!svc) return toast("اختاري الخدمة أول");
-  window.open(waLink(phone, bookingMsg(name, svc)), "_blank");
+  window.open(waLink(phone, bookingMsg(name, svc, val("a_date"), val("a_time"))), "_blank");
 }
 function saveAppt(id){
   const name = val("a_client"); if(!name){ toast("اكتبي اسم العميلة"); return; }
@@ -1904,7 +1906,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-09c";
+const BUILD = "2026-12-09d";
 let lastVerCheck = 0, newBuild = "";
 function goNewBuild(){ if(newBuild) location.replace(location.pathname + "?v=" + encodeURIComponent(newBuild) + location.hash); }
 async function checkVersion(){
