@@ -325,10 +325,10 @@ async function flush(){
     try{
       const r = await fetch(apiUrl(), {method:"POST", body: JSON.stringify(body)});
       res = await r.json();
-    }catch(e){ setSync("off"); return; }
+    }catch(e){ syncFail(e); return; }
     if(!res.ok){
       op.tries = (op.tries || 0) + 1;
-      if(op.tries < 3){ saveLocal(); setSync("off"); return; }
+      if(op.tries < 3){ saveLocal(); syncFail(res.error || "خطأ من قوقل شيت"); return; }
     }else if(res.item && op.col){ const i = DB[op.col].findIndex(x => x.id === res.item.id); if(i > -1) DB[op.col][i] = {...DB[op.col][i], ...res.item}; }
     outbox.shift(); saveLocal();
   }
@@ -397,16 +397,23 @@ async function pull(){
       if(!sheetOpen) render();
       await flush();
       if(!outbox.length) setSync("ok");
-    }catch(e){ setSync("off"); }
+    }catch(e){ syncFail(e); }
   })();
   try{ return await pulling; } finally { pulling = null; }
 }
+let syncFails = 0, syncErr = "";
+function syncFail(e){ syncErr = String(e && e.message || e || "").slice(0, 90); syncFails++; if(syncFails >= 2 || !navigator.onLine) setSync("off"); }
 function setSync(s){
+  if(s === "ok"){ syncFails = 0; syncErr = ""; }
   syncState = s; const el = $("#sync");
   el.className = "sync" + (s === "off" ? " off" : "");
   el.onclick = null; el.style.cssText = "";
   if(s === "ok") { let v = ""; try{ v = " · نسخة " + BUILD.slice(5).replace("-","/"); }catch(e){} el.textContent = "✓ متزامن مع قوقل شيت" + v; }
-  else if(s === "off") el.textContent = "ما فيه اتصال، التعديلات محفوظة وبتنرسل لما يرجع النت";
+  else if(s === "off"){
+    if(!navigator.onLine) el.textContent = "ما فيه نت، التعديلات محفوظة وبتنرسل لما يرجع النت";
+    else { el.innerHTML = "قوقل شيت ما رد، التعديلات محفوظة على الجوال · <u>اضغطي لإعادة المحاولة</u>" + (syncErr ? `<br><small style="opacity:.7">${esc(syncErr)}</small>` : "");
+      el.style.cursor = "pointer"; el.onclick = () => { el.textContent = "جاري المحاولة…"; syncFails = 1; pull(); }; }
+  }
   else {
     el.innerHTML = "⚠️ التطبيق مو مربوط بقوقل شيت، فما تطلع بياناتكم.<br><b>اضغطي هنا وحطي رابط الربط</b>";
     el.style.cssText = "background:#FBEFE3;border:1px solid #E5C9A8;color:#7A4B22;border-radius:14px;padding:10px 14px;margin:8px 16px;cursor:pointer;line-height:1.7";
@@ -1873,7 +1880,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-08e";
+const BUILD = "2026-12-08f";
 let lastVerCheck = 0, newBuild = "";
 function goNewBuild(){ if(newBuild) location.replace(location.pathname + "?v=" + encodeURIComponent(newBuild) + location.hash); }
 async function checkVersion(){
