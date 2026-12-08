@@ -350,7 +350,7 @@ function sultanPage(){
   const a = ages();
   const today = ITEMS.filter(i => /^s_/.test(i.section) && dueToday(i)).sort(byNext);
   return `<div class="page-head"><button class="back" onclick="history.back()">→ Brain Dump</button></div>
-    <div class="s-hero"><div class="s-ill">👶🏻</div><div class="cloud" style="left:90px;bottom:-10px">☁️</div>
+    <div class="s-hero"><div class="s-ill">👶🏻</div><div class="cloud" style="left:84px;top:6px;font-size:34px">☁️</div>
       <h2>Our Sultani World</h2><div class="sub">عالم بيبي سلطان، لماما رهف وخالته رنا 💙</div>
       <div class="ages"><div class="age"><small>🎂 عمره</small><b>${a.real}</b></div><div class="age"><small>🍼 عمره المصحح</small><b>${a.corr}</b></div></div></div>` +
     (today.length ? `<div class="sec-title">⏰ اليوم لسلطان <span>${ar(today.length)}</span></div>` + today.map(itemHTML).join("") : "") +
