@@ -7,7 +7,7 @@
  * وبعدين Deploy ← New deployment ← Web app ← Execute as: Me ← Who has access: Anyone.
  */
 const TZ = 'Asia/Riyadh';
-const COLS = ['id', 'section', 'title', 'note', 'date', 'time', 'repeat', 'done', 'doneBy', 'doneAt', 'by', 'created', 'updated', 'next', 'sent'];
+const COLS = ['id', 'section', 'title', 'note', 'date', 'time', 'repeat', 'done', 'doneBy', 'doneAt', 'by', 'created', 'updated', 'next', 'sent', 'photos'];
 const SECTION_NAMES = {
   life: '🏠 حياة', work: '💼 شغل', random: '🎲 عشوائيات', talk: '💬 سوالف إذا شفتك', series: '📺 مسلسلات نتابعها',
   asks: '🛍️ طلبات', toto: '👩‍👧 أشياء تخص توتو', events: '🎂 مناسبات وأعياد ميلاد',
@@ -34,7 +34,7 @@ function readAll_() {
     o.date = dt_(o.date); o.time = o.time instanceof Date ? Utilities.formatDate(o.time, TZ, 'HH:mm') : hm_(o.time);
     o.done = o.done === true || String(o.done) === 'true';
     ['created', 'updated', 'next', 'sent', 'doneAt'].forEach(function (k) { o[k] = Number(o[k]) || 0; });
-    ['id', 'section', 'title', 'note', 'repeat', 'doneBy', 'by'].forEach(function (k) { o[k] = String(o[k] == null ? '' : o[k]); });
+    ['id', 'section', 'title', 'note', 'repeat', 'doneBy', 'by', 'photos'].forEach(function (k) { o[k] = String(o[k] == null ? '' : o[k]); });
     return o;
   }).filter(function (o) { return o.id; });
 }
@@ -75,6 +75,8 @@ function api_(req) {
   if (a === 'vapid') return { ok: true, key: vapidKeys_().pub };
   if (a === 'inbox') return inbox_(req);
   if (a === 'pushsub') return pushSub_(req);
+  if (a === 'upload') return upload_(req);
+  if (a === 'img') return img_(req);
   if (a === 'pushtest') return { ok: true, sent: pushSend_([{ to: req.who || 'all', title: '🧠 Brain Dump', body: 'التنبيهات شغالة ✓' }]) };
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
@@ -91,6 +93,7 @@ function upsert_(req) {
   if (!cur && !String(it.title || '').trim()) return { ok: false, error: 'no title' };
   const o = cur ? Object.assign({}, cur) : { id: String(it.id), by: who, created: Number(it.created) || now, sent: 0 };
   ['section', 'title', 'note', 'repeat'].forEach(function (k) { if (it[k] !== undefined) o[k] = String(it[k]).slice(0, 2000); });
+  if (it.photos !== undefined) o.photos = String(it.photos).split(',').filter(function (x) { return /^[\w-]{10,}$/.test(x); }).join(',');
   if (it.date !== undefined) o.date = dt_(it.date);
   if (it.time !== undefined) o.time = hm_(it.time);
   if (it.done !== undefined) {
@@ -105,14 +108,37 @@ function upsert_(req) {
   writeRow_(o);
   if (!cur && !req.quiet) {
     const name = SECTION_NAMES[o.section] || '🧠';
-    pushSend_([{ to: 'not:' + who, title: '🧠 ' + (who || 'وحدة منكم') + ' أضافت تذكير', body: name + '\n' + o.title }]);
+    pushSend_([{ to: 'not:' + who, title: '🧠 ' + (who || 'وحدة منكم') + ' أضافت تذكير', body: name + '\n' + o.title + (o.photos ? ' 📷' : '') }]);
   }
   return { ok: true, item: clean_(o) };
 }
 function del_(req) {
   const cur = readAll_().filter(function (x) { return x.id === String(req.id); })[0];
-  if (cur) sheet_().deleteRow(cur._row);
+  if (cur) {
+    sheet_().deleteRow(cur._row);
+    String(cur.photos || '').split(',').filter(String).forEach(function (id) { try { DriveApp.getFileById(id).setTrashed(true); } catch (e) {} });
+  }
   return { ok: true };
+}
+
+/* الصور: تنحفظ في مجلد خاص بقوقل درايف (مو عامة)، والتطبيق يسحبها من هنا */
+function folder_() {
+  const props = PropertiesService.getScriptProperties(), id = props.getProperty('PHOTO_FOLDER');
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) {} }
+  const f = DriveApp.createFolder('Brain Dump - الصور'); props.setProperty('PHOTO_FOLDER', f.getId()); return f;
+}
+function upload_(req) {
+  const m = String(req.data || '').match(/^data:(image\/[\w+]+);base64,(.+)$/);
+  if (!m) return { ok: false, error: 'bad image' };
+  const blob = Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], 'bd-' + Date.now() + '.jpg');
+  return { ok: true, id: folder_().createFile(blob).getId() };
+}
+function img_(req) {
+  const id = String(req.id || ''); if (!/^[\w-]{10,}$/.test(id)) return { ok: false, error: 'bad id' };
+  const f = DriveApp.getFileById(id), pid = folder_().getId();
+  const parents = f.getParents(); let mine = false; while (parents.hasNext()) if (parents.next().getId() === pid) mine = true;
+  if (!mine) return { ok: false, error: 'not found' };
+  const b = f.getBlob(); return { ok: true, data: 'data:' + b.getContentType() + ';base64,' + Utilities.base64Encode(b.getBytes()) };
 }
 
 /* يشتغل تلقائي كل ٥ دقايق (من setup) */
@@ -134,7 +160,7 @@ function tick() {
 
 /** شغليها مرة وحدة بعد اللصق */
 function setup() {
-  sheet_(); pushSubsSheet_(); pushQSheet_(); vapidKeys_();
+  sheet_(); pushSubsSheet_(); pushQSheet_(); vapidKeys_(); folder_();
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'tick') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('tick').timeBased().everyMinutes(5).create();
   UrlFetchApp.fetch('https://www.google.com', { muteHttpExceptions: true });
