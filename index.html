@@ -383,7 +383,9 @@ async function pull(){
       if(j.gcal){ GCAL = j.gcal; store.set("nov_gcal", GCAL); }
       reapplyOutbox();
       saveLocal();
-      if(seedNeeded.some(c => DB[c].length)){
+      /* تبويبات جديدة صغيرة (مثل infstate) تنضاف بصمت. السؤال بس لو الشيت فعلًا فاضي (ما فيه عميلات ولا مواعيد) */
+      const CORE = ["clients","appointments","services","messages"];
+      if(seedNeeded.some(c => CORE.includes(c) && DB[c].length)){
         const k = "nov_seed_ok_" + apiUrl(); let okUp = store.get(k, null);
         if(okUp === null){ okUp = confirm("قوقل شيت المربوط فاضي.\nترفعين بيانات التطبيق المحفوظة على هالجهاز (العميلات، المواعيد، القيفت كارد) له؟\n\nإذا ما ربطتي شيت جديد بنفسك اضغطي «إلغاء»."); store.set(k, okUp); }
         if(!okUp){ seedNeeded.length = 0; setSync("off"); }
@@ -1871,7 +1873,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-08d";
+const BUILD = "2026-12-08e";
 let lastVerCheck = 0, newBuild = "";
 function goNewBuild(){ if(newBuild) location.replace(location.pathname + "?v=" + encodeURIComponent(newBuild) + location.hash); }
 async function checkVersion(){
