@@ -1788,7 +1788,9 @@ function formInf(id){
       <button class="btn soft" style="flex:1" onclick="infWaFromForm('${id||""}','paid')">💰 إعلان مدفوع</button></div><div id="covBox"></div>
     ${S("f_via","طريقة التواصل",x.via||"تيك توك + واتس",[["تيك توك","تيك توك"],["واتس","واتس"],["تيك توك + واتس","تيك توك + واتس"]])}
     ${svcPick("f_service", x.service||"")}
-    <div class="two">${F("f_date","تاريخ الموعد",x.date||"","date")}${S("f_posted","تم النشر؟",x.posted||"لا",[["لا","لا"],["نعم","نعم"]])}</div>
+    <div class="two">${F("f_date","تاريخ الموعد",x.date||"","date")}${S("f_time","وقت الموعد",(infAppt(id)||{}).time||"",[["","—"],...INF_TIMES.map(t => [t, niceTime(t)])])}</div>
+    <div class="meta" style="margin-top:4px">مع الوقت ينضاف موعدها لمواعيد اليوم وقوقل كالندر بنفس تذكيرات العميلات.</div>
+    ${S("f_posted","تم النشر؟",x.posted||"لا",[["لا","لا"],["نعم","نعم"]])}
     ${F("f_postDate","تاريخ النشر",x.postDate||"","date")}
     <label class="f" for="f_replied">ردت على الواتس؟</label><input class="inp" id="f_replied" list="repList" value="${esc(x.replied||"")}">
     <datalist id="repList">${replies.map(r => `<option value="${esc(r)}">`).join("")}</datalist>
@@ -1815,6 +1817,17 @@ function infWaFromForm(id, kind){
   window.open(waLink(phone, text), "_blank");
   if(name) saveInf(id, true);
 }
+const INF_TIMES = Array.from({length: 37}, (_, i) => { const m = 14 * 60 + i * 15; return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); });
+function infApptFromForm(n){
+  const time = val("f_time"); if(!n.date || !time) return;
+  const old = infAppt(n.id);
+  if(old){ if(old.date !== n.date || old.time !== time) upsert("appointments", {...old, date: n.date, time}); return; }
+  const svc = String(n.service || "").trim(), cnt = svc ? svc.split(/\s*\+\s*|،\s*/).length : 1;
+  upsert("appointments", {id: uid(), infId: n.id, client: n.name, clientId: "", date: n.date, time,
+    service: "مشهورة: " + (svc || "تعاون"), duration: String(cnt <= 1 ? (/مساج/.test(svc) ? 90 : 80) : cnt === 2 ? 150 : 180),
+    phone: n.phone || "", area: (infLoc(n.id) || {}).area || "",
+    notes: "تعاون مشاهير" + (n.code ? " " + n.code : "") + " · هدية بدون مقابل", done: "false", s_booked: today()});
+}
 function saveInf(id, quiet){
   const name = val("f_name"); if(!name){ toast("اكتبي الاسم"); return; }
   let tiktok = val("f_tiktok"); if(tiktok && tiktok[0] !== "@") tiktok = "@" + tiktok;
@@ -1824,6 +1837,7 @@ function saveInf(id, quiet){
   if((n.date || n.posted === "نعم") && infOv(n) && !infCancelled(n)) setInfState(n.id, "-");
   { const st = infStatus(n); if(st !== "cancel") n.status = INF_ST.find(s => s[0] === st)[2]; }
   upsert("influencers", n);
+  if(!quiet) infApptFromForm(n);
   { const l = {area:val("c_area"), door:val("c_door"), location:val("c_loc"), entry:val("c_entry"), doorPhoto:val("c_door_photo")}, cur = infLoc(n.id);
     if(cur || Object.values(l).some(Boolean)) upsert("infloc", {...(cur||{}), id: n.id, name: n.name, ...l});
     if(l.area) DB.appointments.filter(a => a.infId === n.id && !a.area).forEach(a => upsert("appointments", {...a, area: l.area}, ["area"])); }
@@ -1884,7 +1898,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-08j";
+const BUILD = "2026-12-08k";
 let lastVerCheck = 0, newBuild = "";
 function goNewBuild(){ if(newBuild) location.replace(location.pathname + "?v=" + encodeURIComponent(newBuild) + location.hash); }
 async function checkVersion(){
