@@ -168,7 +168,7 @@ body.sultan .btn{background:linear-gradient(135deg,#5AB0EA,#3A8AC8)}
 <div class="viewer hide" id="viewer"><div class="vbar"><span id="vcount"></span><button class="closex" onclick="closeViewer()">✕ رجوع</button></div><div class="vimg" onclick="nextView()"><img id="vimg" alt=""></div></div>
 <script>
 /* ============ Brain Dump 🧠 ============ */
-const BUILD = "2026-12-08g";
+const BUILD = "2026-12-08h";
 const SULTAN_BIRTH = "2026-09-01", SULTAN_DUE = "2026-12-07"; // موعد ولادته المفروض
 const SECTIONS = [
   {k:"life", e:"🏠", n:"حياة", s:"حياة"}, {k:"work", e:"💼", n:"شغل", s:"شغل"},
@@ -386,7 +386,7 @@ function sultanPage(){
   const today = ITEMS.filter(i => /^s_/.test(i.section) && dueToday(i)).sort(byNext);
   return `<div class="page-head"><button class="back" onclick="history.back()">→ Brain Dump</button></div>
     <div class="s-hero"><div class="s-ill">👶🏻</div><div class="cloud" style="left:84px;top:6px;font-size:34px">☁️</div>
-      <h2>Our Sultani World</h2><div class="sub">عالم بيبي سلطان، لماما رهف وخالته رنا 💙</div>
+      <h2>Our Sultani World</h2><div class="sub">عالم بيبي سلطان لماما رهف وخاله رنا 💙</div>
       <div class="ages"><div class="age"><small>🎂 عمره</small><b>${a.real}</b></div><div class="age"><small>🍼 عمره المصحح</small><b>${a.corr}</b></div></div></div>` +
     (today.length ? `<div class="sec-title">⏰ اليوم لسلطان <span>${ar(today.length)}</span></div>` + today.map(itemHTML).join("") : "") +
     `<div class="sec-title">عالمه</div><div class="grid">` +
