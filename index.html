@@ -643,7 +643,7 @@ function svcFull(t){
 }
 function fillTpl(text, a){
   a = {...a, client: firstName(a.client), service: svcFull(a.service)};
-  return String(text).replace(/\[الاسم\]/g, a.client || "")
+  return String(text).replace(/\[الاسم\]/g, a.client || "").replace(/\[الحي\]/g, a.area || "[الحي]")
     .replace(/(الخدمة: )\[ \]/, "$1" + (a.service || ""))
     .replace(/(اليوم: )\[ \]/, "$1" + niceDate(a.date))
     .replace(/(الوقت: )\[ \]/, "$1" + niceTime(a.time))
@@ -1391,7 +1391,8 @@ function vInfluencers(){
       ${st==="cancel" ? `<div class="banner" style="margin-top:10px">✕ تكنسلت / رفضت</div>` : `<div class="statusbar">${INF_ST.map(([v,l],j) => `<button class="${st===v?"on":j<i?"past":""}" onclick="infStep('${jsq(x.id)}','${v}')">${l}</button>`).join("")}</div>`}
       <div class="btns">
         ${x.phone?`<a class="btn sm wa" href="${waLink(x.phone, outreachText(x.id))}" target="_blank">${I.wa} رسالة التعاون</a>
-          <a class="btn sm soft" href="${waLink(x.phone, after)}" target="_blank">${I.wa} بعد الموافقة</a>`:""}
+          <a class="btn sm soft" href="${waLink(x.phone, after)}" target="_blank">${I.wa} بعد الموافقة</a>
+          <button class="btn sm soft" onclick="openCoverage('${jsq(x.phone)}')">📍 خارج التغطية</button>`:""}
         ${ttUrl?`<a class="btn sm ghost" href="${esc(ttUrl)}" target="_blank">${I.link} تيك توك</a>`:""}
         ${st==="done"||st==="booked"?`<button class="btn sm" onclick="infPosted('${jsq(x.id)}')">${CHECK} نشرت</button>`:""}
         ${st!=="cancel"&&st!=="posted" ? `<button class="btn sm" onclick="quickInfAppt('${jsq(x.id)}')">📅 ${infAppt(x.id) ? "موعدها" : "حددي موعد"}</button>` : ""}
@@ -1402,6 +1403,23 @@ function vInfluencers(){
   return h;
 }
 function outreachText(id){ const x = DB.influencers.find(i => i.id === id); return ((DB.messages.find(m => m.title === "رسالة التواصل مع المشهورة") || {}).text || "").replace("[الاسم]", x ? firstName(x.name) : ""); }
+/* خارج التغطية: تكتب الحي وتشوف الرسالة قبل الواتس */
+const COV_DEF = "نعتذر منك [الحي] خارج تغطيتنا حاليًا💜، بإذن الله بنرجع نتواصل معك في حال غطينا هالمنطقة✨.";
+const covTpl = () => (DB.messages.find(m => m.title === "خارج التغطية") || {}).text || COV_DEF;
+function covHtml(phone){
+  return `<label class="f" for="cov_area">الحي</label><input class="inp" id="cov_area" placeholder="مثلًا: طويق" oninput="covSync()">
+    <textarea class="inp" id="cov_txt" rows="3" style="margin-top:8px" oninput="covLink()">${esc(covTpl())}</textarea>
+    <input type="hidden" id="cov_phone" value="${esc(phone)}">
+    <div class="btns"><a class="btn wa" id="cov_go" href="#" target="_blank">${I.wa} أرسليها بالواتس</a><button class="btn soft" onclick="copy(val('cov_txt')).then(()=>toast('انسخت ✓'))">نسخ</button></div>`;
+}
+function covSync(){ const a = val("cov_area").trim(); $("#cov_txt").value = covTpl().replace(/\[الحي\]/g, a || "[الحي]"); covLink(); }
+function covLink(){ const go = $("#cov_go"); if(go) go.href = waLink(val("cov_phone"), val("cov_txt")); }
+function openCoverage(phone){ openSheet(`<h2>📍 خارج التغطية</h2>${covHtml(phone)}`); covLink(); }
+function covInForm(){
+  const phone = val("f_phone"); if(!phone){ toast("اكتبي رقم الواتس أول"); return; }
+  const box = $("#covBox"); if(box.innerHTML){ box.innerHTML = ""; return; }
+  box.innerHTML = `<div class="card beige" style="margin-top:8px">${covHtml(phone)}</div>`; covLink(); $("#cov_area").focus();
+}
 function afterText(){ return (DB.messages.find(m => m.title === "بعد موافقة المشهورة") || {}).text || ""; }
 const infPhotos = id => { const m = DB.infmedia.find(r => r.id === id); return m && m.photos === "نعم" ? m : null; };
 function toggleInfPhotos(id){
@@ -1734,7 +1752,8 @@ function formInf(id){
     ${F("f_name","الاسم",x.name||"")}
     <div class="two">${F("f_tiktok","حساب تيك توك",x.tiktok||"","text","@")}${F("f_phone","رقم الواتس",x.phone||"","tel","05xxxxxxxx")}</div>
     <div class="btns"><button class="btn wa" style="flex:1" onclick="infWaFromForm('${id||""}','out')">${I.wa} رسالة التعاون</button>
-      <button class="btn soft" style="flex:1" onclick="infWaFromForm('${id||""}','after')">${I.wa} بعد الموافقة</button></div>
+      <button class="btn soft" style="flex:1" onclick="infWaFromForm('${id||""}','after')">${I.wa} بعد الموافقة</button>
+      <button class="btn soft" style="flex:1" onclick="covInForm()">📍 خارج التغطية</button></div><div id="covBox"></div>
     ${S("f_via","طريقة التواصل",x.via||"تيك توك + واتس",[["تيك توك","تيك توك"],["واتس","واتس"],["تيك توك + واتس","تيك توك + واتس"]])}
     ${svcPick("f_service", x.service||"")}
     <div class="two">${F("f_date","تاريخ الموعد",x.date||"","date")}${S("f_posted","تم النشر؟",x.posted||"لا",[["لا","لا"],["نعم","نعم"]])}</div>
@@ -1816,7 +1835,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-06o";
+const BUILD = "2026-12-08a";
 let lastVerCheck = 0, newBuild = "";
 function goNewBuild(){ if(newBuild) location.replace(location.pathname + "?v=" + encodeURIComponent(newBuild) + location.hash); }
 async function checkVersion(){
