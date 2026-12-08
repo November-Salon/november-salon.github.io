@@ -168,7 +168,7 @@ body.sultan .btn{background:linear-gradient(135deg,#5AB0EA,#3A8AC8)}
 <div class="viewer hide" id="viewer"><div class="vbar"><span id="vcount"></span><button class="closex" onclick="closeViewer()">✕ رجوع</button></div><div class="vimg" onclick="nextView()"><img id="vimg" alt=""></div></div>
 <script>
 /* ============ Brain Dump 🧠 ============ */
-const BUILD = "2026-12-08f";
+const BUILD = "2026-12-08g";
 const SULTAN_BIRTH = "2026-09-01", SULTAN_DUE = "2026-12-07"; // موعد ولادته المفروض
 const SECTIONS = [
   {k:"life", e:"🏠", n:"حياة", s:"حياة"}, {k:"work", e:"💼", n:"شغل", s:"شغل"},
@@ -279,11 +279,11 @@ function render(){
 function drawTabs(){
   const bar = $("tabbar"), inS = document.body.classList.contains("sultan"), cur = VIEW.p === "sec" ? VIEW.k : VIEW.p;
   const tab = (key, e, label, onclick, cnt, cls) => `<button class="tab ${cur === key ? "on" : ""} ${cls || ""}" onclick="${onclick}"><span class="ti">${e}</span>${label}${cnt ? `<span class="dot">${ar(cnt)}</span>` : ""}</button>`;
-  const L = inS
-    ? [tab("_bd", "🧠", "Brain Dump", "goTab('home')"), tab("sultan", "👶🏻", "عالمه", "goTab('sultan')", 0, "sul")].concat(SSECTIONS.map(s => tab(s.k, s.e, s.s, `goTab('sec','${s.k}')`, openCount(s.k))))
-    : [tab("home", "🧠", "الرئيسية", "goTab('home')"), tab("sultan", "👶🏻", "سلطان", "goTab('sultan')", ITEMS.filter(i => /^s_/.test(i.section) && !i.done).length, "sul")].concat(SECTIONS.map(s => tab(s.k, s.e, s.s, `goTab('sec','${s.k}')`, openCount(s.k))));
-  const keep = bar.dataset.mode === (inS ? "s" : "m") ? bar.scrollLeft : 0;
-  bar.innerHTML = L.join(""); bar.classList.remove("hide"); bar.dataset.mode = inS ? "s" : "m"; bar.scrollLeft = keep;
+  const sk = inS ? "sultan" : cur;
+  const L = [tab("home", "🧠", "الرئيسية", "goTab('home')"), `<button class="tab sul ${sk === "sultan" ? "on" : ""}" onclick="goTab('sultan')"><span class="ti">👶🏻</span><span style="font-family:'Baloo Bhaijaan 2',sans-serif;font-weight:700">Sultani</span>${ITEMS.filter(i => /^s_/.test(i.section) && !i.done).length ? `<span class="dot" style="background:#4A9FDB">${ar(ITEMS.filter(i => /^s_/.test(i.section) && !i.done).length)}</span>` : ""}</button>`]
+    .concat(SECTIONS.map(s => tab(s.k, s.e, s.s, `goTab('sec','${s.k}')`, openCount(s.k))));
+  const keep = bar.scrollLeft;
+  bar.innerHTML = L.join(""); bar.classList.remove("hide"); bar.scrollLeft = keep;
   const on = bar.querySelector(".tab.on"); if(on && !keep) on.scrollIntoView({inline: "center", block: "nearest"});
 }
 function goTab(p, k){ if(p === "home"){ VIEW = {p:"home"}; document.body.classList.remove("sultan"); try{ history.replaceState({v: VIEW}, ""); }catch(e){} render(); window.scrollTo(0,0); return; } go(p, k ? {k} : null); }
