@@ -288,7 +288,7 @@ occasions: [
  ["2027-11-26","الجمعة البيضاء","عروض نوفمبر"]
 ].map(([date,name,note],i)=>({id:"occ-"+i,date,name,note})),
 
-appointments:[], clients:[], content:[], ideas:[], influencers:[], gifts:[], infmedia:[], giftmeta:[]
+appointments:[], clients:[], content:[], ideas:[], influencers:[], gifts:[], infmedia:[], giftmeta:[], infloc:[]
 };
 
 /* ---------- المخزن والمزامنة ---------- */
@@ -663,6 +663,7 @@ function apptCard(a){
         <h3 style="font-size:19px">${esc(a.client||"عميلة")}</h3>
         <div class="meta">${esc(a.service||"")}${a.area?" · "+esc(a.area):""}</div>
         ${a.notes?`<div class="meta">📝 ${esc(a.notes)}</div>`:""}
+        ${a.infId && infLoc(a.infId)?`<div class="meta"><a href="#" onclick="event.stopPropagation();event.preventDefault();shareInfAddress('${jsq(a.infId)}')">📤 أرسلي عنوانها</a></div>`:""}
         ${a.eventId?`<div class="meta">✓ في قوقل كالندر</div>`:""}
       </div>
       ${phone?`<a class="iconbtn" href="${waLink(phone,"")}" target="_blank" aria-label="واتساب" style="color:#5E8C6A">${I.wa}</a>`:""}
@@ -810,8 +811,15 @@ function locHere(){
     toast("انحط الموقع ✓");
   }, () => toast("ما قدرت آخذ الموقع، تأكدي إنك سامحة للتطبيق"), {enableHighAccuracy:true, timeout:15000});
 }
+const infLoc = id => DB.infloc.find(r => r.id === id) || null;
+function shareInfAddress(id){
+  const x = DB.influencers.find(i => i.id === id), l = infLoc(id); if(!x || !l) return toast("ما فيه عنوان محفوظ");
+  shareAddrText({...l, name: x.name});
+}
 function shareAddress(id){
-  const c = DB.clients.find(x => x.id === id); if(!c) return;
+  const c = DB.clients.find(x => x.id === id); if(!c) return; shareAddrText(c);
+}
+function shareAddrText(c){
   const t = ["📍 عنوان " + c.name, c.area ? "الحي: " + c.area : "", c.door ? "الباب / الشقة: " + c.door : "", c.entry ? "المدخل: " + c.entry : "", c.location || ""].filter(Boolean).join("\n");
   window.open(waLink("", t), "_blank");
 }
@@ -1393,6 +1401,7 @@ function vInfluencers(){
         ${x.phone?`<a class="btn sm wa" href="${waLink(x.phone, outreachText(x.id))}" target="_blank">${I.wa} رسالة التعاون</a>
           <a class="btn sm soft" href="${waLink(x.phone, after)}" target="_blank">${I.wa} بعد الموافقة</a>
           <button class="btn sm soft" onclick="openCoverage('${jsq(x.phone)}')">📍 خارج التغطية</button>`:""}
+        ${infLoc(x.id)?`<button class="btn sm soft" onclick="shareInfAddress('${jsq(x.id)}')">📤 عنوانها</button>`:""}
         ${ttUrl?`<a class="btn sm ghost" href="${esc(ttUrl)}" target="_blank">${I.link} تيك توك</a>`:""}
         ${st==="done"||st==="booked"?`<button class="btn sm" onclick="infPosted('${jsq(x.id)}')">${CHECK} نشرت</button>`:""}
         ${st!=="cancel"&&st!=="posted" ? `<button class="btn sm" onclick="quickInfAppt('${jsq(x.id)}')">📅 ${infAppt(x.id) ? "موعدها" : "حددي موعد"}</button>` : ""}
@@ -1480,7 +1489,7 @@ function saveQuickInf(){
   const n = qa.svcs.length + qa.extra.reduce((t,p) => t + p.svcs.length, 0);
   const dur = String(n <= 1 ? (/مساج/.test(svcText) ? 90 : 80) : n === 2 ? 150 : 180);
   upsert("appointments", {...(old||{}), id: old ? old.id : uid(), infId: x.id, client: x.name, clientId: (old && old.clientId) || "", date: qa.date, time: qa.time,
-    service, duration: dur, phone: (old && old.phone) || x.phone || "", area: (old && old.area) || "",
+    service, duration: dur, phone: (old && old.phone) || x.phone || "", area: (old && old.area) || (infLoc(x.id) || {}).area || "",
     notes: (old && old.notes) || ("تعاون مشاهير" + (x.code ? " " + x.code : "") + " · هدية بدون مقابل"), done: (old && old.done) || "false", s_booked: (old && old.s_booked) || today()});
   upsert("influencers", {...x, date: qa.date, service: svcText + qa.extra.map(p => " · " + p.name.trim() + ": " + p.svcs.join(" + ")).join(""), status: qa.date <= today() ? INF_ST[3][2] : INF_ST[2][2]});
   selDay = qa.date; calMonth = selDay.slice(0,7);
@@ -1760,6 +1769,18 @@ function formInf(id){
     ${F("f_postDate","تاريخ النشر",x.postDate||"","date")}
     <label class="f" for="f_replied">ردت على الواتس؟</label><input class="inp" id="f_replied" list="repList" value="${esc(x.replied||"")}">
     <datalist id="repList">${replies.map(r => `<option value="${esc(r)}">`).join("")}</datalist>
+    ${(() => { const l = infLoc(id) || {}; return `<h3 style="font-size:18px;margin-top:18px">📍 موقعها (بعد الموافقة)</h3>
+    <div class="two">${F("c_area","الحي",l.area||"")}${F("c_door","رقم الباب / الشقة",l.door||"")}</div>
+    ${F("c_loc","رابط اللوكيشن (قوقل ماب)",l.location||"","url","الصقي رابط اللوكيشن اللي أرسلته")}
+    <div class="btns" style="margin-top:6px"><button class="btn sm soft" onclick="openMap()">🗺️ افتحيه بقوقل ماب</button>
+      <button class="btn sm ghost" onclick="locHere()">📍 أنا عندها الحين؟ خذي موقعي</button></div>
+    ${T("c_entry","وصف المدخل",l.entry||"","مثلًا: فيلا بيضاء، الباب الجانبي، الدور الثاني، مواقف قدام البيت")}
+    <label class="f">صورة باب البيت</label>
+    <div id="doorPrev">${doorPrev(l.doorPhoto||"")}</div>
+    <input type="hidden" id="c_door_photo" value="${esc(l.doorPhoto||"")}">
+    <div class="btns" style="margin-top:6px"><label class="btn sm soft" style="cursor:pointer">📷 ${l.doorPhoto?"غيّري الصورة":"أضيفي صورة"}<input type="file" accept="image/*" style="display:none" onchange="pickDoor(this)"></label>
+      <button class="btn sm ghost" onclick="setDoor('')">شيلي الصورة</button></div>
+    ${l.area||l.location||l.door?`<button class="btn soft block" style="margin-top:8px" onclick="shareInfAddress('${jsq(id||"")}')">📤 أرسلي عنوانها (للمعالجة أو السواق)</button>`:""}`; })()}
     ${T("f_notes","ملاحظات",x.notes||"")}
     <div class="meta" style="margin-top:6px">الحالة تنحسب تلقائي من الموعد والنشر، مثل الشيت.</div>
     ${actions(`saveInf('${id||""}')`, id?`remove('influencers','${id}');closeSheet()`:"")}`);
@@ -1778,7 +1799,11 @@ function saveInf(id, quiet){
     date:val("f_date"), posted:val("f_posted"), postDate:val("f_postDate"), replied:val("f_replied"), notes:val("f_notes")};
   if(n.posted === "نعم" && !n.postDate) n.postDate = today();
   { const st = infStatus(n); if(st !== "cancel") n.status = INF_ST.find(s => s[0] === st)[2]; }
-  upsert("influencers", n); closeSheet(); if(!quiet) toast("انحفظ ✓");
+  upsert("influencers", n);
+  { const l = {area:val("c_area"), door:val("c_door"), location:val("c_loc"), entry:val("c_entry"), doorPhoto:val("c_door_photo")}, cur = infLoc(n.id);
+    if(cur || Object.values(l).some(Boolean)) upsert("infloc", {...(cur||{}), id: n.id, name: n.name, ...l});
+    if(l.area) DB.appointments.filter(a => a.infId === n.id && !a.area).forEach(a => upsert("appointments", {...a, area: l.area}, ["area"])); }
+  closeSheet(); if(!quiet) toast("انحفظ ✓");
 }
 /* ---------- الإشعارات ---------- */
 const pushOK = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
@@ -1835,7 +1860,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-08a";
+const BUILD = "2026-12-08b";
 let lastVerCheck = 0, newBuild = "";
 function goNewBuild(){ if(newBuild) location.replace(location.pathname + "?v=" + encodeURIComponent(newBuild) + location.hash); }
 async function checkVersion(){
