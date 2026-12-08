@@ -253,7 +253,7 @@ messages: [
  ["wa", "تذكير لمن كانت بتحجز", "أهلاً فيكِ 💜\nلو ما زلتِ مهتمة بالخدمة، يسعدنا نرتب لك موعدك✨"],
  ["wa", "توفر الموعد وتأكيد المعلومات (قبل فريشا)", "متوفر يوم الساعة مساءً ✨💜\n\nنأكد معك تفاصيل طلبك:\nالاسم:\nاليوم والساعة:\nالخدمة:\n\nنرجو الرد بـ «تأكيد» لتأكيد الحجز 💜\nو تشاركينا اللوكيشن وصورة باب البيت"],
  ["wa", "تأكيد الحجز", "تم تأكيد حجز موعدك💜\nالاسم:\nاليوم والساعة:\nالخدمة:\n\nسعدنا بخدمتك✨"],
- ["wa", "طلب اللوكيشن", "نرجو تشاركينا اللوكيشن وصورة باب البيت 💜"],
+ ["wa", "طلب اللوكيشن", "مساء الخير 💜\nعشان نجهز لزيارتك، لطفاً أرسلي لنا:\nاللوكيشن ورقم البيت وصورة للمدخل إن وجدت\nننتظرك بكل حُب ✨"],
  ["wa", "عند الوصول", "وصلنا لتقديم الخدمة ✨\nبانتظارك عند الباب"],
  ["wa", "رد على الدعاء (الله يعافيك)", "الله يعافيك، في خدمتك دائمًا💜"],
  ["wa", "رد على الدعاء (وإياك)", "واياك يارب، في خدمتك دائمًا💜"],
@@ -739,7 +739,8 @@ function clientList(list, m){
     return `<div class="card clickable" onclick="showClient('${jsq(c.id)}')"><div class="row between"><div class="grow"><h3>${esc(c.name)}</h3>
       <div class="meta">${esc(c.area||"")}${c.phone?" · <bdi>"+esc(c.phone)+"</bdi>":""}${visits?" · "+AR(visits)+" زيارة":""}</div></div>
       ${bd?`<span class="tag gold">🎂 ميلادها هالشهر</span>`:""}${c.feedback?`<span class="tag warn">ملاحظة</span>`:""}</div>
-      ${c.notes?`<p class="meta">${esc(c.notes)}</p>`:""}</div>`;
+      ${c.notes?`<p class="meta">${esc(c.notes)}</p>`:""}
+      ${c.phone?`<div class="btns">${locAskBtn(c.phone)}</div>`:""}</div>`;
   }).join("");
 }
 function showClient(id){
@@ -758,6 +759,7 @@ function showClient(id){
     ${(safeImg(c.doorPhoto)||c.entry)?`<label class="f">بيتها</label><div class="card" style="padding:10px">
       ${safeImg(c.doorPhoto)?`<img src="${esc(c.doorPhoto)}" alt="صورة الباب" style="width:100%;max-height:260px;object-fit:cover;border-radius:12px;display:block;cursor:zoom-in" onclick="zoomImg(this.src)">`:""}
       ${c.entry?`<p class="meta" style="margin:8px 0 0">🚪 ${esc(c.entry)}</p>`:""}</div>`:""}
+    ${c.phone?`<div style="margin-top:8px">${locAskBtn(c.phone, "soft block")}</div>`:""}
     ${(c.location||c.area)?`<button class="btn soft block" style="margin-top:8px" onclick="shareAddress('${jsq(c.id)}')">📤 أرسلي عنوانها (للمعالجة أو السواق)</button>`:""}
     ${c.health?`<label class="f">صحتها وحساسية</label><div class="card"><p style="margin:0">⚠️ ${esc(c.health)}</p></div>`:""}
     ${c.pref?`<label class="f">تفضيلاتها</label><div class="card"><p style="margin:0">${esc(c.pref)}</p></div>`:""}
@@ -918,6 +920,7 @@ function giftCard(g){
       <div class="meta">${st==="unsent"?"لسى ما أرسلتيها":`أُرسلت ${shortDate(g.sent)||"—"}${exp?` · تنتهي ${shortDate(exp)}`:""}`}${g.used?` · استُخدمت ${shortDate(g.used)}`:""}</div></div>
       <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">${tag}<span class="tag violet">${g._src==="client"?"مهداة من عميلة":"هدية من نوفمبر"}</span></div></div></div>
     <div class="btns"><button class="btn sm wa" onclick="openSample('${jsq(g.id)}')">${I.wa} إرسال</button><button class="btn sm soft" onclick="giftAppt('${jsq(g.id)}')">📅 موعد</button><button class="btn sm ghost" onclick="formGift('${jsq(g.id)}')">${I.edit} تعديل</button></div>
+    ${giftPhone(g.to) && st!=="used" && st!=="expired" ? `<div class="btns">${locAskBtn(giftPhone(g.to), "sm soft")}</div>` : ""}
     ${st==="unsent"?`<div class="btns"><button class="btn sm" onclick="markGiftSent('${jsq(g.id)}')">${CHECK} أرسلتها</button></div>`:""}
     ${canUse?`<div class="btns"><button class="btn sm" onclick="useGift('${jsq(g.id)}','')">${CHECK} استخدمتها${g.part?" كلها":""}</button>
       ${!g.part?`<button class="btn sm soft" onclick="useGift('${jsq(g.id)}','مساج')">باقي أظافر</button><button class="btn sm soft" onclick="useGift('${jsq(g.id)}','أظافر')">باقي مساج</button>`:""}</div>`:""}
@@ -1283,6 +1286,9 @@ async function swapGiftFiles(){
   if(s0) await giftFilePut(id + ":card", s0);
   toast("تبدّلوا ✓"); openSample(id);
 }
+const LOC_DEF = "مساء الخير 💜\nعشان نجهز لزيارتك، لطفاً أرسلي لنا:\nاللوكيشن ورقم البيت وصورة للمدخل إن وجدت\nننتظرك بكل حُب ✨";
+const locAskText = () => (DB.messages.find(m => m.title === "طلب اللوكيشن") || {}).text || LOC_DEF;
+const locAskBtn = (phone, cls) => phone ? `<a class="btn ${cls||"sm soft"}" href="${waLink(phone, locAskText())}" target="_blank" onclick="event.stopPropagation()">📍 اطلبي لوكيشنها</a>` : "";
 function giftPhone(name){ const c = DB.clients.find(x => x.name === String(name||"").trim()); return c && c.phone ? String(c.phone) : ""; }
 function giftWa(who, noText){
   if(!SAMPLE) return; const g = SAMPLE.g;
@@ -1898,7 +1904,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-08l";
+const BUILD = "2026-12-09a";
 let lastVerCheck = 0, newBuild = "";
 function goNewBuild(){ if(newBuild) location.replace(location.pathname + "?v=" + encodeURIComponent(newBuild) + location.hash); }
 async function checkVersion(){
