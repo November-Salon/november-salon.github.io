@@ -1,0 +1,19 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>نسخ الكود</title>
+<style>body{margin:0;background:#F4EFF6;font-family:-apple-system,system-ui,sans-serif;color:#3B2A45;padding:24px 16px;text-align:center}
+button{font-size:22px;font-weight:700;background:#8E6AA3;color:#fff;border:0;border-radius:16px;padding:22px 28px;width:100%;max-width:420px;min-height:72px}
+#msg{font-size:20px;margin:18px 0;min-height:28px}textarea{width:100%;max-width:640px;height:200px;margin-top:20px;font-size:12px;direction:ltr;border:1px solid #B79BC7;border-radius:12px;padding:8px;box-sizing:border-box}</style></head>
+<body><h2>كود Brain Dump 🧠</h2>
+<button id="b" disabled>جاري التحميل…</button>
+<div id="msg"></div>
+<textarea id="t" readonly></textarea>
+<script>
+const b=document.getElementById('b'),t=document.getElementById('t'),m=document.getElementById('msg');
+fetch('code.txt?'+Date.now()).then(r=>r.text()).then(x=>{t.value=x;b.disabled=false;b.textContent='📋 انسخي الكود';});
+b.onclick=async()=>{
+  let ok=false;
+  try{await navigator.clipboard.writeText(t.value);ok=true;}catch(e){}
+  if(!ok){t.focus();t.select();t.setSelectionRange(0,t.value.length);try{ok=document.execCommand('copy');}catch(e){}}
+  m.textContent=ok?'✓ انسخ! ارجعي لـ Apps Script والصقيه':'ما قدرت أنسخ، جربي مرة ثانية';
+};
+</script></body></html>

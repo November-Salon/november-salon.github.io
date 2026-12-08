@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Brain Dump</title>
+<meta name="theme-color" content="#F4EFF6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Brain Dump">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Baloo+Bhaijaan+2:wght@500;600;700;800&family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F4EFF6; --card:#FFFFFF; --ink:#3B2A45; --muted:#8C8494; --line:#E7DFEC;
+  --mauve:#8E6AA3; --mauve2:#B79BC7; --mauveL:#EEE4F3; --pink:#E39BB8; --pinkL:#FBE7EF; --grey:#A7A2AD; --greyL:#F0EEF2;
+  --accent:var(--mauve); --accentL:var(--mauveL); --accent2:var(--pink);
+  --font:"IBM Plex Sans Arabic",-apple-system,system-ui,sans-serif; --head:"Fredoka","IBM Plex Sans Arabic",sans-serif;
+  --r:20px; --safeT:env(safe-area-inset-top,0px); --safeB:env(safe-area-inset-bottom,0px);
+}
+body.sultan{
+  --bg:#EAF5FD; --card:#FFFFFF; --ink:#1F3B57; --muted:#6D8BA6; --line:#D3E8F7;
+  --accent:#4A9FDB; --accentL:#DDEFFC; --accent2:#FFC94D;
+  --font:"Baloo Bhaijaan 2","IBM Plex Sans Arabic",system-ui,sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:16px;line-height:1.55;transition:background .35s}
+body{min-height:100vh;padding-bottom:calc(110px + var(--safeB))}
+button{font-family:inherit;color:inherit;cursor:pointer}
+input,textarea,select{font-family:inherit;font-size:17px;color:var(--ink)}
+.wrap{max-width:560px;margin:0 auto;padding:calc(14px + var(--safeT)) 16px 0}
+.hide{display:none!important}
+/* header */
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0 14px}
+.brand{display:flex;align-items:center;gap:10px}
+.brand .logo{width:46px;height:46px;border-radius:15px;background:linear-gradient(135deg,var(--mauve2),var(--pink));display:grid;place-items:center;font-size:26px;box-shadow:0 6px 16px rgba(142,106,163,.28)}
+.brand h1{font-family:var(--head);font-weight:600;font-size:25px;margin:0;line-height:1;letter-spacing:.2px;direction:ltr;text-align:right}
+.brand small{display:block;font-family:var(--head);font-size:13px;color:var(--muted);direction:ltr;text-align:right;margin-top:3px}
+.iconbtn{width:44px;height:44px;border-radius:14px;border:0;background:var(--card);box-shadow:0 2px 8px rgba(60,40,70,.07);font-size:20px;display:grid;place-items:center}
+.hello{font-size:15px;color:var(--muted);margin:-4px 0 14px}
+.hello b{color:var(--ink)}
+/* cards */
+.card{background:var(--card);border-radius:var(--r);padding:16px;box-shadow:0 2px 12px rgba(60,40,70,.06);margin-bottom:12px}
+.banner{border-radius:var(--r);padding:14px 16px;margin-bottom:12px;display:flex;gap:10px;align-items:center;font-size:15px}
+.banner.warn{background:#FFF3E3;color:#8A5A12}
+.banner.pinkb{background:var(--pinkL);color:#8C3E5E}
+.banner .x{margin-inline-start:auto;border:0;background:transparent;font-size:18px;opacity:.6;padding:4px 8px}
+.sec-title{font-weight:700;font-size:16px;margin:20px 4px 10px;display:flex;align-items:center;justify-content:space-between}
+.sec-title span{font-weight:500;font-size:13px;color:var(--muted)}
+/* sultan entry card */
+.sultan-card{position:relative;overflow:hidden;border-radius:26px;padding:18px 18px 16px;background:linear-gradient(135deg,#7FC3F0 0%,#4A9FDB 60%,#3A8AC8 100%);color:#fff;box-shadow:0 10px 26px rgba(74,159,219,.35);margin-bottom:14px;cursor:pointer}
+.sultan-card h2{margin:0;font-family:"Baloo Bhaijaan 2",var(--font);font-size:24px;font-weight:800;direction:ltr;text-align:right}
+.sultan-card p{margin:2px 0 0;font-family:"Baloo Bhaijaan 2",var(--font);font-size:15px;opacity:.95}
+.sultan-card .go{display:inline-flex;align-items:center;gap:6px;margin-top:10px;background:rgba(255,255,255,.22);padding:6px 14px;border-radius:999px;font-size:14px;font-weight:600}
+.sultan-card .deco{position:absolute;left:-6px;top:-4px;font-size:64px;opacity:.95;transform:rotate(-10deg)}
+.sultan-card .deco2{position:absolute;left:62px;bottom:-14px;font-size:40px;opacity:.5}
+.sultan-card .badge{position:absolute;left:14px;bottom:14px;background:#FFC94D;color:#5A3D00;font-weight:700;border-radius:999px;padding:2px 10px;font-size:13px}
+/* grid sections */
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{background:var(--card);border:0;border-radius:var(--r);padding:14px;text-align:right;box-shadow:0 2px 10px rgba(60,40,70,.06);display:flex;flex-direction:column;gap:6px;min-height:96px;position:relative}
+.tile .em{font-size:26px;line-height:1;width:44px;height:44px;border-radius:14px;display:grid;place-items:center}
+.tile b{font-size:15px;line-height:1.35}
+.tile .cnt{position:absolute;left:12px;top:12px;min-width:26px;height:26px;border-radius:999px;background:var(--accentL);color:var(--accent);font-weight:700;font-size:13px;display:grid;place-items:center;padding:0 7px}
+.tile .cnt.zero{background:var(--greyL);color:var(--grey)}
+.c0 .em{background:#EEE4F3}.c1 .em{background:#FBE7EF}.c2 .em{background:#F0EEF2}.c3 .em{background:#F6E9F7}
+body.sultan .tile .em{background:#DDEFFC}
+body.sultan .tile:nth-child(3n+2) .em{background:#FFF1CC}
+body.sultan .tile:nth-child(3n) .em{background:#DDF5EA}
+/* list */
+.page-head{display:flex;align-items:center;gap:10px;margin:6px 0 16px}
+.back{border:0;background:var(--card);border-radius:14px;height:44px;padding:0 14px;font-size:16px;font-weight:600;box-shadow:0 2px 8px rgba(60,40,70,.07);display:flex;align-items:center;gap:6px;white-space:nowrap}
+.page-head h2{margin:0;font-size:21px;font-weight:700;line-height:1.3}
+.item{display:flex;gap:12px;align-items:flex-start;background:var(--card);border-radius:18px;padding:14px;margin-bottom:10px;box-shadow:0 2px 10px rgba(60,40,70,.05)}
+.chk{flex:0 0 auto;width:32px;height:32px;border-radius:50%;border:2.5px solid var(--accent2);background:transparent;display:grid;place-items:center;font-size:17px;color:#fff;margin-top:1px;transition:all .2s}
+.item.done .chk{background:var(--accent);border-color:var(--accent)}
+.item .body{flex:1;min-width:0;cursor:pointer}
+.item .t{font-weight:600;font-size:16px;word-wrap:break-word}
+.item.done .t{text-decoration:line-through;color:var(--muted);font-weight:500}
+.item .n{font-size:14px;color:var(--muted);margin-top:2px;white-space:pre-wrap;word-wrap:break-word}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{font-size:12.5px;background:var(--accentL);color:var(--accent);padding:3px 10px;border-radius:999px;font-weight:600}
+.chip.g{background:var(--greyL);color:var(--muted)}
+.chip.p{background:var(--pinkL);color:#B0507A}
+body.sultan .chip.p{background:#FFF1CC;color:#8A6200}
+.chip.late{background:#FFE6E0;color:#C0492C}
+.empty{text-align:center;color:var(--muted);padding:34px 10px;font-size:15px}
+.empty .big{font-size:46px;display:block;margin-bottom:6px}
+.donebox summary{list-style:none;cursor:pointer;color:var(--muted);font-weight:600;margin:16px 4px 10px;font-size:15px}
+.donebox summary::-webkit-details-marker{display:none}
+/* fab */
+.fab{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(22px + var(--safeB));border:0;border-radius:999px;padding:0 26px;height:58px;font-size:18px;font-weight:700;color:#fff;background:linear-gradient(135deg,var(--mauve),var(--pink));box-shadow:0 10px 24px rgba(142,106,163,.42);display:flex;align-items:center;gap:8px;z-index:20}
+body.sultan .fab{background:linear-gradient(135deg,#5AB0EA,#3A8AC8);box-shadow:0 10px 24px rgba(74,159,219,.45)}
+/* sheet */
+.overlay{position:fixed;inset:0;background:rgba(40,25,50,.38);z-index:40;opacity:0;pointer-events:none;transition:opacity .2s}
+.overlay.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:41;background:var(--bg);border-radius:26px 26px 0 0;max-height:92vh;overflow-y:auto;transform:translateY(105%);transition:transform .28s cubic-bezier(.2,.8,.2,1);padding:0 16px calc(24px + var(--safeB));max-width:600px;margin:0 auto}
+.sheet.on{transform:none}
+.sheetbar{position:sticky;top:0;background:var(--bg);display:flex;align-items:center;justify-content:space-between;padding:14px 0 10px;z-index:2}
+.sheetbar h3{margin:0;font-size:19px}
+.closex{border:0;background:var(--card);border-radius:12px;height:40px;padding:0 14px;font-size:15px;font-weight:600;box-shadow:0 2px 8px rgba(60,40,70,.07)}
+.lbl{font-weight:700;font-size:15px;margin:16px 2px 8px}
+.inp{width:100%;border:2px solid var(--line);background:var(--card);border-radius:16px;padding:13px 14px;outline:none}
+.inp:focus{border-color:var(--accent)}
+textarea.inp{min-height:76px;resize:vertical}
+.pick{display:flex;flex-wrap:wrap;gap:8px}
+.pk{border:2px solid var(--line);background:var(--card);border-radius:999px;padding:8px 14px;font-size:15px;font-weight:500}
+.pk.on{border-color:var(--accent);background:var(--accentL);color:var(--accent);font-weight:700}
+.row2{display:flex;gap:10px}.row2>*{flex:1;min-width:0}
+.hint{font-size:14px;color:var(--muted);background:var(--card);border-radius:14px;padding:10px 12px;margin-top:14px}
+.btn{width:100%;border:0;border-radius:18px;height:56px;font-size:18px;font-weight:700;color:#fff;background:linear-gradient(135deg,var(--mauve),var(--pink));margin-top:18px}
+body.sultan .btn{background:linear-gradient(135deg,#5AB0EA,#3A8AC8)}
+.btn.soft{background:var(--card);color:var(--ink);box-shadow:0 2px 8px rgba(60,40,70,.07)}
+.btn.danger{background:#fff;color:#C0492C;box-shadow:0 2px 8px rgba(60,40,70,.07)}
+.btn.sm{height:46px;font-size:16px;margin-top:10px}
+.who{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:20px}
+.who button{border:0;border-radius:24px;padding:26px 10px;font-size:22px;font-weight:700;background:var(--card);box-shadow:0 4px 14px rgba(60,40,70,.08)}
+.who button span{display:block;font-size:42px;margin-bottom:6px}
+.who button.on{outline:3px solid var(--mauve)}
+.toast{position:fixed;left:50%;top:calc(16px + var(--safeT));transform:translate(-50%,-140%);background:var(--ink);color:#fff;padding:11px 18px;border-radius:14px;z-index:60;font-size:15px;transition:transform .25s;max-width:90vw;text-align:center}
+.toast.on{transform:translate(-50%,0)}
+.sync{font-size:12.5px;color:var(--muted);text-align:center;margin-top:18px}
+/* sultan world */
+.s-hero{position:relative;border-radius:28px;padding:20px 18px;background:linear-gradient(160deg,#9BD3F5 0%,#5AB0EA 55%,#3A8AC8 100%);color:#fff;overflow:hidden;margin-bottom:14px;box-shadow:0 10px 26px rgba(74,159,219,.32)}
+.s-hero h2{margin:0;font-size:28px;font-weight:800;direction:ltr;text-align:right;line-height:1.1}
+.s-hero .sub{opacity:.95;font-size:15px;margin-top:2px}
+.s-hero .cloud{position:absolute;font-size:44px;opacity:.55}
+.ages{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px;position:relative}
+.age{background:rgba(255,255,255,.22);border-radius:18px;padding:10px 12px}
+.age small{display:block;font-size:13px;opacity:.9}
+.age b{font-size:17px;line-height:1.3;display:block}
+.s-ill{position:absolute;left:12px;top:12px;font-size:54px}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<button class="fab hide" id="fab" onclick="openEdit()">＋ <span id="fabT">تذكير جديد</span></button>
+<div class="overlay" id="ov" onclick="closeSheet()"></div>
+<div class="sheet" id="sheet"></div>
+<div class="toast" id="toast"></div>
+<script>
+/* ============ Brain Dump 🧠 ============ */
+const BUILD = "2026-12-08a";
+const SULTAN_BIRTH = "2026-09-01", SULTAN_WEEKS = 26; // انولد بالأسبوع ٢٦
+const SECTIONS = [
+  {k:"life", e:"🏠", n:"حياة"}, {k:"work", e:"💼", n:"شغل"},
+  {k:"random", e:"🎲", n:"عشوائيات"}, {k:"talk", e:"💬", n:"سوالف إذا شفتك"},
+  {k:"series", e:"📺", n:"مسلسلات نتابعها"}, {k:"asks", e:"🛍️", n:"طلبات"},
+  {k:"toto", e:"👩‍👧", n:"أشياء تخص توتو"}, {k:"events", e:"🎂", n:"مناسبات وأعياد ميلاد"}
+];
+const SSECTIONS = [
+  {k:"s_doc", e:"💉", n:"تطعيمات ومواعيد دكتور"}, {k:"s_med", e:"💊", n:"أدوية وفيتامينات"},
+  {k:"s_food", e:"🍼", n:"أكل ورضعات"}, {k:"s_stuff", e:"🛒", n:"أغراضه"},
+  {k:"s_events", e:"🎉", n:"مناسباته"}, {k:"s_fun", e:"⭐", n:"أشياء نسويها معه"}
+];
+const ALLSEC = SECTIONS.concat(SSECTIONS);
+const secOf = k => ALLSEC.find(s => s.k === k) || {k, e:"🧠", n:"عام"};
+const REPEATS = [["","لا، مرة وحدة"],["h1","كل ساعة"],["h2","كل ساعتين"],["h3","كل ٣ ساعات"],["h4","كل ٤ ساعات"],["h6","كل ٦ ساعات"],["d1","كل يوم"],["d2","كل يومين"],["w1","كل أسبوع"]];
+const STEP = {h1:36e5,h2:72e5,h3:108e5,h4:144e5,h6:216e5,d1:864e5,d2:1728e5,w1:6048e5};
+
+/* ---------- تخزين ---------- */
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem("bd_" + k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem("bd_" + k, JSON.stringify(v)); }catch(e){} }
+};
+(function(){ const m = location.hash.match(/api=([^&]+)/); if(m){ store.set("api", decodeURIComponent(m[1])); history.replaceState(null, "", location.pathname); } })();
+const apiUrl = () => store.get("api", "");
+const me = () => store.get("who", "");
+let ITEMS = store.get("items", []), OUTBOX = store.get("outbox", []);
+let VIEW = {p:"home"}, syncState = "", lastPull = store.get("lastPull", 0);
+function save(){ store.set("items", ITEMS); store.set("outbox", OUTBOX); }
+
+/* ---------- أدوات ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ar = n => String(n).replace(/\d/g, d => "٠١٢٣٤٥٦٧٨٩"[d]);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const pad = n => ("0" + n).slice(-2);
+const ymd = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+const at = (date, time) => { const [y,m,d] = date.split("-").map(Number); const [h,mi] = (time || "09:00").split(":").map(Number); return new Date(y, m - 1, d, h, mi).getTime(); };
+function t12(t){ if(!t) return ""; let [h, m] = t.split(":").map(Number); const s = h < 12 ? "ص" : "م"; h = h % 12 || 12; return ar(h + ":" + pad(m)) + " " + s; }
+const DAYS = ["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
+function dayLabel(ms){
+  const d = new Date(ms), today = new Date(); today.setHours(0,0,0,0);
+  const diff = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - today) / 864e5);
+  if(diff === 0) return "اليوم"; if(diff === 1) return "بكرة"; if(diff === -1) return "أمس";
+  if(diff > 1 && diff < 7) return DAYS[d.getDay()];
+  return DAYS[d.getDay()] + " " + ar(d.getDate() + "/" + (d.getMonth() + 1));
+}
+function toast(m){ const t = $("toast"); t.textContent = m; t.classList.add("on"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("on"), 2600); }
+const repLabel = r => (REPEATS.find(x => x[0] === r) || ["",""])[1];
+
+/* نفس حساب السيرفر: وقت التنبيه الجاي */
+function computeNext(it, after){
+  if(it.done) return 0;
+  const step = STEP[it.repeat] || 0, isDay = /^[dw]/.test(it.repeat || "");
+  let base;
+  if(it.date) base = at(it.date, it.time || (isDay ? "20:00" : "09:00"));
+  else if(it.time) base = at(ymd(new Date(it.created || Date.now())), it.time);
+  else if(isDay) base = at(ymd(new Date(it.created || Date.now())), "20:00");
+  else if(step) base = (it.created || Date.now()) + step;
+  else return 0;
+  if(!step) return base > after ? base : 0;
+  if(base > after) return base;
+  return base + (Math.floor((after - base) / step) + 1) * step;
+}
+const nextOf = it => it.done ? 0 : computeNext(it, Date.now());
+const isLate = it => !it.done && it.date && !it.repeat && at(it.date, it.time || "23:59") < Date.now();
+const dueToday = it => { if(it.done) return false; if(isLate(it)) return true; const n = nextOf(it); const e = new Date(); e.setHours(23,59,59,999); return n && n <= e.getTime(); };
+
+/* ---------- المزامنة مع قوقل شيت ---------- */
+async function call(body){
+  const r = await fetch(apiUrl(), {method:"POST", body: JSON.stringify(body)});
+  const j = await r.json(); if(!j.ok) throw new Error(j.error || "خطأ"); return j;
+}
+let busy = false;
+async function sync(){
+  if(!apiUrl() || busy) return; busy = true;
+  try{
+    while(OUTBOX.length){
+      const op = OUTBOX[0];
+      try{ const j = await call({...op, who: me()}); if(j.item){ const i = ITEMS.findIndex(x => x.id === j.item.id); if(i > -1) ITEMS[i] = j.item; } }
+      catch(e){ if(String(e).includes("Failed to fetch") || String(e).includes("Load failed")) throw e; op.tries = (op.tries || 0) + 1; if(op.tries < 3) throw e; }
+      OUTBOX.shift(); save();
+    }
+    const r = await fetch(apiUrl() + "?action=all&t=" + Date.now()); const j = await r.json();
+    if(j.ok){ ITEMS = j.items; lastPull = Date.now(); store.set("lastPull", lastPull); save(); syncState = "ok"; }
+  }catch(e){ syncState = navigator.onLine ? "err" : "off"; }
+  busy = false; if(!$("sheet").classList.contains("on")) render(); else renderSyncOnly();
+}
+function queue(op){ OUTBOX.push(op); save(); sync(); }
+function upsertLocal(it){ const i = ITEMS.findIndex(x => x.id === it.id); if(i > -1) ITEMS[i] = {...ITEMS[i], ...it}; else ITEMS.push(it); save(); }
+setInterval(() => { if(document.visibilityState === "visible") sync(); }, 20000);
+document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible"){ sync(); checkVersion(); } });
+
+/* ---------- عرض الصفحات ---------- */
+function go(p, extra){ VIEW = {p, ...(extra || {})}; document.body.classList.toggle("sultan", p === "sultan" || (p === "sec" && /^s_/.test(VIEW.k))); render(); window.scrollTo(0, 0);
+  try{ history.pushState({v: VIEW}, ""); }catch(e){} }
+window.addEventListener("popstate", e => {
+  if($("sheet").classList.contains("on")){ closeSheet(true); return; }
+  VIEW = (e.state && e.state.v) || {p:"home"}; document.body.classList.toggle("sultan", VIEW.p === "sultan" || (VIEW.p === "sec" && /^s_/.test(VIEW.k))); render();
+});
+function render(){
+  const app = $("app");
+  if(!me()){ app.innerHTML = whoScreen(); $("fab").classList.add("hide"); return; }
+  $("fab").classList.remove("hide");
+  $("fabT").textContent = document.body.classList.contains("sultan") ? "تذكير لسلطان" : "تذكير جديد";
+  if(VIEW.p === "sultan") app.innerHTML = sultanPage();
+  else if(VIEW.p === "sec") app.innerHTML = secPage(VIEW.k);
+  else app.innerHTML = homePage();
+}
+function renderSyncOnly(){ const s = document.querySelector(".sync"); if(s) s.outerHTML = syncLine(); }
+function syncLine(){
+  if(!apiUrl()) return `<div class="sync">نسخة تجربة على هالجوال بس · ${BUILD}</div>`;
+  const t = syncState === "err" ? "قوقل شيت ما رد، اضغطي هنا لإعادة المحاولة" : syncState === "off" ? "ما فيه نت، بيتزامن لحاله أول ما يرجع" :
+    (OUTBOX.length ? "جاري الحفظ…" : lastPull ? "متزامن ✓ " + t12(pad(new Date(lastPull).getHours()) + ":" + pad(new Date(lastPull).getMinutes())) : "جاري التحميل…");
+  return `<div class="sync" onclick="sync()">${t} · ${BUILD}</div>`;
+}
+
+function whoScreen(){
+  return `<div style="text-align:center;padding-top:30px">
+    <div class="brand" style="justify-content:center;flex-direction:column;gap:12px"><div class="logo" style="width:84px;height:84px;font-size:46px;border-radius:26px">🧠</div>
+    <div><h1 style="font-size:34px;text-align:center">Brain Dump</h1><small style="text-align:center;font-size:15px">our backup brain</small></div></div>
+    <p style="font-size:19px;font-weight:700;margin:34px 0 0">مين أنتِ؟</p>
+    <p style="color:var(--muted);margin:4px 0 0;font-size:14px">عشان نعرف مين كتبت التذكير ومين حطت ✓</p>
+    <div class="who"><button onclick="setWho('رنا')"><span>💜</span>رنا</button><button onclick="setWho('رهف')"><span>🩷</span>رهف</button></div></div>`;
+}
+function setWho(n){ store.set("who", n); toast("هلا " + n + " 💜"); render(); if(apiUrl()) refreshPushSub(); }
+
+function banners(){
+  let h = "";
+  if(!apiUrl()) h += `<div class="banner warn" onclick="openSettings()">⚠️ <div><b>التطبيق مو مربوط بقوقل شيت</b><br>اللي تكتبينه ينحفظ على هالجوال بس. اضغطي للربط</div></div>`;
+  else if(pushOK() && isStandalone() && !pushOn() && !store.get("pushHide", false))
+    h += `<div class="banner pinkb" onclick="enablePush()">🔔 <div><b>فعّلي التنبيهات على هالجوال</b><br>عشان توصلك التذكيرات حتى والتطبيق مقفل</div><button class="x" onclick="event.stopPropagation();store.set('pushHide',true);render()">✕</button></div>`;
+  else if(apiUrl() && pushOK() && !isStandalone() && !store.get("a2hsHide", false))
+    h += `<div class="banner pinkb">📲 <div><b>أضيفيه للشاشة الرئيسية</b><br>زر المشاركة ⬆️ ← «إضافة إلى الشاشة الرئيسية»، وافتحيه من أيقونته عشان تشتغل التنبيهات</div><button class="x" onclick="store.set('a2hsHide',true);render()">✕</button></div>`;
+  return h;
+}
+function topBar(){
+  return `<div class="top"><div class="brand"><div class="logo">🧠</div><div><h1>Brain Dump</h1><small>our backup brain</small></div></div>
+    <button class="iconbtn" onclick="openSettings()" aria-label="الإعدادات">⚙️</button></div>`;
+}
+const openCount = k => ITEMS.filter(i => i.section === k && !i.done).length;
+function homePage(){
+  const today = ITEMS.filter(i => !/^s_/.test(i.section) && dueToday(i)).sort(byNext);
+  const sToday = ITEMS.filter(i => /^s_/.test(i.section) && dueToday(i)).length;
+  const sOpen = ITEMS.filter(i => /^s_/.test(i.section) && !i.done).length;
+  const hr = new Date().getHours(), greet = hr < 12 ? "صباح الخير" : "مساء الخير";
+  return topBar() + `<div class="hello">${greet} يا <b>${esc(me())}</b> ${me() === "رهف" ? "🩷" : "💜"}</div>` + banners() +
+    `<div class="sultan-card" onclick="go('sultan')"><div class="deco">👶🏻</div><div class="deco2">☁️</div>
+      <h2>Our Sultani World</h2><p>عالم بيبي سلطان 💙 ${esc(ageShort())}</p>
+      <div class="go">ادخلي عالمه ←</div>${sToday ? `<div class="badge">${ar(sToday)} اليوم</div>` : sOpen ? `<div class="badge">${ar(sOpen)} تذكير</div>` : ""}</div>` +
+    (today.length ? `<div class="sec-title">⏰ اليوم <span>${ar(today.length)}</span></div>` + today.map(itemHTML).join("") : "") +
+    `<div class="sec-title">الأقسام</div><div class="grid">` +
+    SECTIONS.map((s, i) => { const c = openCount(s.k); return `<button class="tile c${i % 4}" onclick="go('sec',{k:'${s.k}'})"><div class="em">${s.e}</div><b>${s.n}</b><div class="cnt ${c ? "" : "zero"}">${ar(c)}</div></button>`; }).join("") +
+    `</div>` + syncLine();
+}
+function byNext(a, b){ return (nextOf(a) || 9e15) - (nextOf(b) || 9e15) || (a.created || 0) - (b.created || 0); }
+function secPage(k){
+  const s = secOf(k), isS = /^s_/.test(k);
+  const open = ITEMS.filter(i => i.section === k && !i.done).sort(byNext);
+  const done = ITEMS.filter(i => i.section === k && i.done).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
+  return `<div class="page-head"><button class="back" onclick="history.back()">→ رجوع</button><h2>${s.e} ${s.n}</h2></div>` +
+    (open.length ? open.map(itemHTML).join("") : `<div class="empty"><span class="big">${isS ? "🧸" : "✨"}</span>ما فيه شي هنا.<br>اضغطي «${isS ? "تذكير لسلطان" : "تذكير جديد"}» تحت</div>`) +
+    (done.length ? `<details class="donebox"><summary>✓ خلصت (${ar(done.length)}) ⌄</summary>${done.map(itemHTML).join("")}</details>` : "") + syncLine();
+}
+function itemHTML(it){
+  const s = secOf(it.section), chips = [];
+  if(VIEW.p === "home" || VIEW.p === "sultan") chips.push(`<span class="chip g">${s.e} ${s.n}</span>`);
+  if(it.done){ chips.push(`<span class="chip g">✓ ${esc(it.doneBy || "")} ${it.doneAt ? dayLabel(it.doneAt) : ""}</span>`); }
+  else{
+    if(isLate(it)) chips.push(`<span class="chip late">⏰ فات وقته · ${dayLabel(at(it.date, it.time || "09:00"))}${it.time ? " " + t12(it.time) : ""}</span>`);
+    else { const n = nextOf(it); if(n) chips.push(`<span class="chip">⏰ ${dayLabel(n)} ${t12(pad(new Date(n).getHours()) + ":" + pad(new Date(n).getMinutes()))}</span>`); }
+    if(it.repeat) chips.push(`<span class="chip p">🔁 ${repLabel(it.repeat)}</span>`);
+  }
+  if(it.by) chips.push(`<span class="chip g">✍️ ${esc(it.by)}</span>`);
+  return `<div class="item ${it.done ? "done" : ""}" id="it_${it.id}"><button class="chk" onclick="toggleDone('${it.id}')" aria-label="تم">${it.done ? "✓" : ""}</button>
+    <div class="body" onclick="openEdit('${it.id}')"><div class="t">${esc(it.title)}</div>${it.note ? `<div class="n">${esc(it.note)}</div>` : ""}<div class="chips">${chips.join("")}</div></div></div>`;
+}
+function toggleDone(id){
+  const it = ITEMS.find(x => x.id === id); if(!it) return;
+  const d = !it.done;
+  upsertLocal({id, done: d, doneBy: d ? me() : "", doneAt: d ? Date.now() : 0});
+  const el = $("it_" + id); if(el){ el.classList.toggle("done", d); el.querySelector(".chk").textContent = d ? "✓" : ""; }
+  if(d) toast("✓ خلصت، يعطيك العافية");
+  setTimeout(render, 450);
+  if(apiUrl()) queue({action:"upsert", item:{id, done: d}});
+}
+
+/* ---------- عالم سلطان ---------- */
+function ages(){
+  const b = new Date(SULTAN_BIRTH + "T00:00:00"), now = new Date(); now.setHours(0,0,0,0);
+  const due = new Date(b.getTime() + (40 - SULTAN_WEEKS) * 7 * 864e5);
+  function md(from){ let m = (now.getFullYear() - from.getFullYear()) * 12 + now.getMonth() - from.getMonth(); let ref = new Date(from); ref.setMonth(ref.getMonth() + m);
+    if(ref > now){ m--; ref = new Date(from); ref.setMonth(ref.getMonth() + m); } return {m, d: Math.round((now - ref) / 864e5)}; }
+  const real = md(b), days = Math.round((now - b) / 864e5);
+  let corr;
+  if(now < due) corr = "باقي " + dd(Math.round((due - now) / 864e5)) + " على موعد ولادته";
+  else if(+now === +due) corr = "اليوم موعد ولادته 🎉";
+  else { const c = md(due), cd = Math.round((now - due) / 864e5); const w = Math.floor(cd / 7); corr = c.m < 1 ? (cd < 14 ? dd(cd) : (w === 2 ? "أسبوعين" : ar(w) + " أسابيع") + (cd % 7 ? " و" + dd(cd % 7) : "")) : fmtMD(c); }
+  return {real: fmtMD(real), days, corr};
+}
+const dd = d => d === 1 ? "يوم" : d === 2 ? "يومين" : ar(d) + (d >= 3 && d <= 10 ? " أيام" : " يوم");
+function fmtMD(x){ const m = x.m === 1 ? "شهر" : x.m === 2 ? "شهرين" : ar(x.m) + (x.m <= 10 ? " شهور" : " شهر"); return x.m ? m + (x.d ? " و" + dd(x.d) : "") : dd(x.d); }
+function ageShort(){ return "· " + ages().real; }
+function sultanPage(){
+  const a = ages();
+  const today = ITEMS.filter(i => /^s_/.test(i.section) && dueToday(i)).sort(byNext);
+  return `<div class="page-head"><button class="back" onclick="history.back()">→ Brain Dump</button></div>
+    <div class="s-hero"><div class="s-ill">👶🏻</div><div class="cloud" style="left:90px;bottom:-10px">☁️</div>
+      <h2>Our Sultani World</h2><div class="sub">عالم بيبي سلطان، لماما رهف وخالته رنا 💙</div>
+      <div class="ages"><div class="age"><small>🎂 عمره</small><b>${a.real}</b></div><div class="age"><small>🍼 عمره المصحح</small><b>${a.corr}</b></div></div></div>` +
+    (today.length ? `<div class="sec-title">⏰ اليوم لسلطان <span>${ar(today.length)}</span></div>` + today.map(itemHTML).join("") : "") +
+    `<div class="sec-title">عالمه</div><div class="grid">` +
+    SSECTIONS.map(s => { const c = openCount(s.k); return `<button class="tile" onclick="go('sec',{k:'${s.k}'})"><div class="em">${s.e}</div><b>${s.n}</b><div class="cnt ${c ? "" : "zero"}">${ar(c)}</div></button>`; }).join("") +
+    `</div>` + syncLine();
+}
+
+/* ---------- النوافذ (لكل وحدة زر ✕ رجوع) ---------- */
+function openSheet(title, html){
+  $("sheet").innerHTML = `<div class="sheetbar"><h3>${title}</h3><button class="closex" onclick="closeSheet()">✕ رجوع</button></div>` + html;
+  $("sheet").classList.add("on"); $("ov").classList.add("on"); $("sheet").scrollTop = 0;
+  try{ history.pushState({v: VIEW, sheet: 1}, ""); }catch(e){}
+}
+function closeSheet(fromPop){
+  if(!$("sheet").classList.contains("on")) return;
+  $("sheet").classList.remove("on"); $("ov").classList.remove("on");
+  if(!fromPop && history.state && history.state.sheet){ try{ history.back(); }catch(e){} }
+  render();
+}
+document.addEventListener("keydown", e => { if(e.key === "Escape") closeSheet(); });
+
+let ED = null;
+function openEdit(id){
+  const it = id ? ITEMS.find(x => x.id === id) : null;
+  const inS = document.body.classList.contains("sultan");
+  const defSec = it ? it.section : (VIEW.p === "sec" ? VIEW.k : inS ? "s_doc" : "life");
+  ED = it ? {...it} : {id: uid(), section: defSec, title: "", note: "", date: "", time: "", repeat: /^(talk|series)$/.test(defSec) ? "" : "d1", done: false};
+  ED.when = ED.date ? "date" : "now";
+  const list = (inS || /^s_/.test(ED.section)) ? SSECTIONS : SECTIONS;
+  openSheet(it ? "تعديل التذكير" : (inS ? "💙 تذكير لسلطان" : "🧠 تذكير جديد"), `
+    <div class="lbl">وش نتذكر؟</div>
+    <input class="inp" id="e_title" placeholder="${inS ? "مثلًا: تطعيم الشهر الرابع" : "مثلًا: كلمي خالتي تباركين لها"}" value="${esc(ED.title)}" maxlength="200">
+    <div class="lbl">تفاصيل (إذا تبين)</div>
+    <textarea class="inp" id="e_note" placeholder="أي تفاصيل زيادة">${esc(ED.note)}</textarea>
+    <div class="lbl">القسم</div>
+    <div class="pick" id="e_sec">${list.map(s => `<button class="pk ${ED.section === s.k ? "on" : ""}" onclick="edSet('section','${s.k}')">${s.e} ${s.n}</button>`).join("")}</div>
+    <div class="lbl">⏰ متى يذكّرنا؟</div>
+    <div class="pick"><button class="pk" id="w_now" onclick="edSet('when','now')">بدون يوم محدد</button><button class="pk" id="w_date" onclick="edSet('when','date')">بيوم ووقت</button></div>
+    <div id="e_dt" class="row2" style="margin-top:10px"><input class="inp" type="date" id="e_date" value="${ED.date}" onchange="edDraw()"><input class="inp" type="time" id="e_time" value="${ED.time}" onchange="edDraw()"></div>
+    <div class="lbl">🔁 يرجع يذكّرنا لين أحد يحط ✓؟</div>
+    <div class="pick" id="e_rep">${REPEATS.map(r => `<button class="pk" data-r="${r[0]}" onclick="edSet('repeat','${r[0]}')">${r[1]}</button>`).join("")}</div>
+    <div id="e_dayt" style="margin-top:10px"><div class="lbl" style="margin-top:4px">الساعة كم؟</div><input class="inp" type="time" id="e_time2" value="${ED.time || "20:00"}" onchange="edDraw()"></div>
+    <div class="hint" id="e_hint"></div>
+    <button class="btn" onclick="saveEdit()">${it ? "حفظ ✓" : "أضيفي ✓"}</button>
+    ${it ? `<button class="btn soft sm" onclick="toggleDone('${it.id}');closeSheet()">${it.done ? "↩︎ رجعيه مو مخلّص" : "✓ خلصت"}</button>
+      <button class="btn danger sm" id="e_del" onclick="delItem('${it.id}')">🗑 احذفي التذكير</button>
+      <div class="hint">✍️ كتبته ${esc(it.by || "")}${it.created ? " · " + dayLabel(it.created) : ""}</div>` : ""}`);
+  edDraw();
+  if(!it) setTimeout(() => $("e_title").focus(), 320);
+}
+function edRead(){
+  ED.title = $("e_title").value; ED.note = $("e_note").value;
+  if(ED.when === "date"){ ED.date = $("e_date").value; ED.time = $("e_time").value; }
+  else { ED.date = ""; ED.time = /^[dw]/.test(ED.repeat) ? ($("e_time2").value || "20:00") : ""; }
+}
+function edSet(k, v){
+  edRead(); ED[k] = v;
+  if(k === "when" && v === "date" && !$("e_date").value){ $("e_date").value = ymd(new Date()); const d = new Date(Date.now() + 36e5); $("e_time").value = pad(d.getHours()) + ":00"; }
+  if(k === "section"){ document.querySelectorAll("#e_sec .pk").forEach(b => b.classList.toggle("on", b.getAttribute("onclick").includes("'" + v + "'"))); }
+  edDraw();
+}
+function edDraw(){
+  if($("e_date") && ED.when === "date"){ ED.date = $("e_date").value; ED.time = $("e_time").value; }
+  $("w_now").classList.toggle("on", ED.when === "now"); $("w_date").classList.toggle("on", ED.when === "date");
+  $("e_dt").classList.toggle("hide", ED.when !== "date");
+  document.querySelectorAll("#e_rep .pk").forEach(b => b.classList.toggle("on", b.dataset.r === (ED.repeat || "")));
+  const dayRep = /^[dw]/.test(ED.repeat || "");
+  $("e_dayt").classList.toggle("hide", !(dayRep && ED.when === "now"));
+  // جملة توضح وش بيصير
+  const other = me() === "رنا" ? "رهف" : me() === "رهف" ? "رنا" : "الثانية";
+  const isNew = !ITEMS.some(x => x.id === ED.id);
+  const parts = [];
+  if(isNew) parts.push(`يوصل ${other} تنبيه أول ما تضيفينه`);
+  const tm = ED.when === "date" ? ED.time : ($("e_time2") ? $("e_time2").value : "") || "20:00";
+  if(ED.when === "date" && ED.date) parts.push(`يذكّركم ${dayLabel(at(ED.date, ED.time || "09:00"))} ${ED.time ? "الساعة " + t12(ED.time) : "الساعة " + t12("09:00")}`);
+  if(ED.repeat){
+    const r = repLabel(ED.repeat);
+    if(dayRep) parts.push(`${ED.when === "date" ? "وبعدها " : "وبعدين "}${r} الساعة ${t12(tm)}`); else parts.push(`${ED.when === "date" ? "وبعدها " : "وبعدين "}${r}`);
+    parts.push("لين أحد يحط ✓");
+  } else if(ED.when !== "date") parts.push("وبس، ما يتكرر");
+  $("e_hint").textContent = "🔔 " + parts.join("، ") + ".";
+}
+function saveEdit(){
+  edRead();
+  const title = ED.title.trim(); if(!title){ toast("اكتبي وش نتذكر أول"); $("e_title").focus(); return; }
+  if(ED.when === "date" && !ED.date){ toast("اختاري اليوم"); return; }
+  const isNew = !ITEMS.some(x => x.id === ED.id);
+  const item = {id: ED.id, section: ED.section, title, note: ED.note.trim(), date: ED.date, time: ED.time, repeat: ED.repeat || ""};
+  if(isNew){ item.by = me(); item.created = Date.now(); item.done = false; }
+  upsertLocal(item);
+  if(apiUrl()) queue({action:"upsert", item});
+  closeSheet(); toast(isNew ? "انضاف ✓" : "انحفظ ✓");
+}
+function delItem(id){
+  const b = $("e_del");
+  if(!b.dataset.sure){ b.dataset.sure = 1; b.textContent = "متأكدة؟ اضغطي مرة ثانية للحذف"; return; }
+  ITEMS = ITEMS.filter(x => x.id !== id); save();
+  if(apiUrl()) queue({action:"delete", id});
+  closeSheet(); toast("انحذف");
+}
+
+/* ---------- الإعدادات ---------- */
+function openSettings(){
+  openSheet("⚙️ الإعدادات", `
+    <div class="card"><b>مين أنتِ على هالجوال؟</b>
+      <div class="pick" style="margin-top:10px"><button class="pk ${me() === "رنا" ? "on" : ""}" onclick="setWho('رنا');openSettings()">💜 رنا</button><button class="pk ${me() === "رهف" ? "on" : ""}" onclick="setWho('رهف');openSettings()">🩷 رهف</button></div></div>
+    <div class="card"><b>🔔 التنبيهات</b>
+      <div style="color:var(--muted);font-size:14px;margin-top:4px">${!pushOK() ? (isStandalone() ? "جوالك ما يدعم التنبيهات، حدّثي الآيفون." : "افتحي التطبيق من أيقونته بالشاشة الرئيسية أول (زر المشاركة ⬆️ ← إضافة إلى الشاشة الرئيسية).") :
+        pushOn() ? "شغالة على هالجوال ✓" : "مو مفعلة على هالجوال."}</div>
+      ${pushOK() ? (pushOn() ? `<button class="btn soft sm" onclick="testPush()">جربي تنبيه</button>` : `<button class="btn sm" onclick="enablePush()">🔔 فعّلي التنبيهات</button>`) : ""}</div>
+    <div class="card"><b>🔗 الربط بقوقل شيت</b>
+      <div style="color:var(--muted);font-size:14px;margin-top:4px">${apiUrl() ? "مربوط ✓" : "مو مربوط. الصقي رابط الربط اللي أرسلته لك."}</div>
+      <input class="inp" id="s_api" style="margin-top:10px;direction:ltr;font-size:14px" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(apiUrl())}">
+      <div class="row2"><button class="btn soft sm" onclick="pasteApi()">📋 لصق</button><button class="btn sm" onclick="saveApi()">حفظ الربط</button></div></div>
+    <div class="hint">نسخة ${BUILD}</div>`);
+}
+async function pasteApi(){ try{ $("s_api").value = (await navigator.clipboard.readText()).trim(); }catch(e){ toast("اضغطي مطولًا على الخانة واختاري لصق"); } }
+async function saveApi(){
+  const v = $("s_api").value.trim();
+  if(v && !/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec/.test(v)){ toast("الرابط لازم يبدأ بـ script.google.com وينتهي بـ exec"); return; }
+  const had = apiUrl(); store.set("api", v);
+  if(v && !had && ITEMS.length){ ITEMS.forEach(it => OUTBOX.push({action:"upsert", item: it, quiet: true})); save(); }
+  toast(v ? "انربط ✓" : "انفك الربط"); closeSheet(); sync(); if(v) postApiToSW();
+}
+
+/* ---------- التنبيهات الحقيقية ---------- */
+const pushOK = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+const isStandalone = () => (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
+const pushOn = () => pushOK() && Notification.permission === "granted" && store.get("pushOn", false);
+const b64ToU8 = s => { s = s.replace(/-/g,"+").replace(/_/g,"/"); s += "=".repeat((4 - s.length % 4) % 4); return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };
+if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js", {scope: "./"}).then(() => postApiToSW()).catch(() => {});
+async function postApiToSW(){ try{ const r = await navigator.serviceWorker.ready; if(r.active && apiUrl()) r.active.postMessage({api: apiUrl(), who: me()}); }catch(e){} }
+async function enablePush(){
+  if(!pushOK()){ toast(isStandalone() ? "جوالك ما يدعم التنبيهات، حدّثي الآيفون" : "افتحي التطبيق من أيقونته بالشاشة الرئيسية أول"); return; }
+  if(!apiUrl()){ toast("اربطي التطبيق بقوقل شيت أول"); openSettings(); return; }
+  try{
+    const perm = await Notification.requestPermission();
+    if(perm !== "granted"){ toast("ما انسمح. فعّليها من إعدادات الآيفون ← الإشعارات ← Brain Dump"); return; }
+    await postApiToSW();
+    const reg = await navigator.serviceWorker.ready;
+    const j = await (await fetch(apiUrl() + "?action=vapid&t=" + Date.now())).json();
+    if(!j.key) throw new Error("no key");
+    let sub = await reg.pushManager.getSubscription();
+    if(sub && store.get("pushKey", "") !== j.key){ await sub.unsubscribe(); sub = null; }
+    if(!sub) sub = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64ToU8(j.key)});
+    await call({action:"pushsub", sub: sub.toJSON(), who: me(), device: navigator.userAgent.slice(0, 80)});
+    store.set("pushKey", j.key); store.set("pushOn", true); store.set("pushAt", Date.now());
+    toast("🔔 تفعلت ✓"); closeSheet(); render();
+  }catch(e){ toast("ما ضبط التفعيل، جربي مرة ثانية"); }
+}
+async function testPush(){ try{ const j = await call({action:"pushtest", who: me()}); toast(j.sent ? "انرسل، بيوصلك خلال ثواني ✓" : "ما فيه جوال مسجل، فعّلي التنبيهات أول"); }catch(e){ toast("ما وصلت لقوقل شيت"); } }
+async function refreshPushSub(){ try{
+  if(!pushOn() || !apiUrl()) return; await postApiToSW();
+  const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
+  if(!sub){ store.set("pushOn", false); render(); return; }
+  await call({action:"pushsub", sub: sub.toJSON(), who: me(), device: navigator.userAgent.slice(0, 80)}); store.set("pushAt", Date.now()); }catch(e){} }
+if(Date.now() - store.get("pushAt", 0) > 86400000) refreshPushSub();
+
+/* ---------- تحديث تلقائي للنسخة ---------- */
+async function checkVersion(){ try{
+  const t = await (await fetch("index.html?v=" + Date.now(), {cache: "no-store"})).text();
+  const m = t.match(/const BUILD = "([^"]+)"/); if(m && m[1] !== BUILD && !$("sheet").classList.contains("on")) location.replace(location.pathname + "?v=" + m[1]);
+}catch(e){} }
+
+try{ history.replaceState({v: VIEW}, ""); }catch(e){}
+render(); sync(); setTimeout(checkVersion, 4000);
+</script>
+</body>
+</html>
