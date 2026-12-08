@@ -500,6 +500,7 @@ function testAI() { Logger.log(JSON.stringify(ai_({ messages: [{ role: "user", c
 
 /* ---------------- إشعارات التطبيق (Web Push) ----------------
    ما يحتاج أي خدمة خارجية ولا مفتاح منك: المفتاح ينصنع تلقائي وينحفظ في Script properties. */
+const N0_ = BigInt(0), N1_ = BigInt(1), N2_ = BigInt(2), N3_ = BigInt(3), N4_ = BigInt(4), N8_ = BigInt(8), N255_ = BigInt(255);
 const P256 = {
   p: BigInt('0xffffffff00000001000000000000000000000000ffffffffffffffffffffffff'),
   n: BigInt('0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551'),
@@ -507,12 +508,12 @@ const P256 = {
   gx: BigInt('0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296'),
   gy: BigInt('0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5')
 };
-function pmod_(a, m) { const r = a % m; return r < 0n ? r + m : r; }
-function pinv_(a, m) { let t = 0n, nt = 1n, r = m, nr = pmod_(a, m); while (nr) { const q = r / nr; [t, nt] = [nt, t - q * nt]; [r, nr] = [nr, r - q * nr]; } return pmod_(t, m); }
+function pmod_(a, m) { const r = a % m; return r < N0_ ? r + m : r; }
+function pinv_(a, m) { let t = N0_, nt = N1_, r = m, nr = pmod_(a, m); while (nr) { const q = r / nr; [t, nt] = [nt, t - q * nt]; [r, nr] = [nr, r - q * nr]; } return pmod_(t, m); }
 function pdbl_(P) { // Jacobian
-  if (!P || P[1] === 0n) return null; const p = P256.p; const [X, Y, Z] = P;
-  const YY = Y * Y % p, S = 4n * X * YY % p, ZZ = Z * Z % p, M = pmod_(3n * (X - ZZ) * (X + ZZ), p);
-  const X3 = pmod_(M * M - 2n * S, p), Y3 = pmod_(M * (S - X3) - 8n * YY * YY, p), Z3 = 2n * Y * Z % p; return [X3, Y3, Z3];
+  if (!P || P[1] === N0_) return null; const p = P256.p; const [X, Y, Z] = P;
+  const YY = Y * Y % p, S = N4_ * X * YY % p, ZZ = Z * Z % p, M = pmod_(N3_ * (X - ZZ) * (X + ZZ), p);
+  const X3 = pmod_(M * M - N2_ * S, p), Y3 = pmod_(M * (S - X3) - N8_ * YY * YY, p), Z3 = N2_ * Y * Z % p; return [X3, Y3, Z3];
 }
 function padd_(P, Q) {
   if (!P) return Q; if (!Q) return P; const p = P256.p;
@@ -520,15 +521,15 @@ function padd_(P, Q) {
   const U1 = P[0] * Z2Z2 % p, U2 = Q[0] * Z1Z1 % p, S1 = P[1] * Q[2] % p * Z2Z2 % p, S2 = Q[1] * P[2] % p * Z1Z1 % p;
   if (U1 === U2) return S1 === S2 ? pdbl_(P) : null;
   const H = pmod_(U2 - U1, p), R = pmod_(S2 - S1, p), HH = H * H % p, HHH = H * HH % p, V = U1 * HH % p;
-  const X3 = pmod_(R * R - HHH - 2n * V, p), Y3 = pmod_(R * (V - X3) - S1 * HHH, p), Z3 = P[2] * Q[2] % p * H % p; return [X3, Y3, Z3];
+  const X3 = pmod_(R * R - HHH - N2_ * V, p), Y3 = pmod_(R * (V - X3) - S1 * HHH, p), Z3 = P[2] * Q[2] % p * H % p; return [X3, Y3, Z3];
 }
 function pmul_(k) {
-  let R = null, A = [P256.gx, P256.gy, 1n];
-  while (k > 0n) { if (k & 1n) R = padd_(R, A); A = pdbl_(A); k >>= 1n; }
+  let R = null, A = [P256.gx, P256.gy, N1_];
+  while (k > N0_) { if (k & N1_) R = padd_(R, A); A = pdbl_(A); k >>= N1_; }
   const zi = pinv_(R[2], P256.p), zi2 = zi * zi % P256.p; return [R[0] * zi2 % P256.p, R[1] * zi2 % P256.p * zi % P256.p];
 }
-function b2n_(b) { let n = 0n; for (let i = 0; i < b.length; i++) n = (n << 8n) | BigInt(b[i] & 255); return n; }
-function n2b_(n, len) { const b = []; for (let i = len - 1; i >= 0; i--) { b[i] = Number(n & 255n); n >>= 8n; } return b; }
+function b2n_(b) { let n = N0_; for (let i = 0; i < b.length; i++) n = (n << N8_) | BigInt(b[i] & 255); return n; }
+function n2b_(n, len) { const b = []; for (let i = len - 1; i >= 0; i--) { b[i] = Number(n & N255_); n >>= N8_; } return b; }
 function sb_(b) { return b.map(function (x) { x &= 255; return x > 127 ? x - 256 : x; }); } // لصيغة Apps Script
 function sha256_(bytes) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, sb_(bytes)).map(function (x) { return x & 255; }); }
 function hmac_(key, msg) { return Utilities.computeHmacSha256Signature(sb_(msg), sb_(key)).map(function (x) { return x & 255; }); }
@@ -540,7 +541,7 @@ function ecdsaSign_(d, msgBytes) { // RFC 6979
   K = hmac_(K, V.concat([0], x, hm)); V = hmac_(K, V); K = hmac_(K, V.concat([1], x, hm)); V = hmac_(K, V);
   while (true) {
     V = hmac_(K, V); const k = b2n_(V);
-    if (k > 0n && k < n) {
+    if (k > N0_ && k < n) {
       const r = pmod_(pmul_(k)[0], n);
       const s = pmod_(pinv_(k, n) * (b2n_(h1) + r * d), n);
       if (r && s) return n2b_(r, 32).concat(n2b_(s, 32));
@@ -553,7 +554,7 @@ function vapidKeys_() {
   let d = props.getProperty('VAPID_D'), pub = props.getProperty('VAPID_PUB');
   if (!d || !pub) {
     const seed = strBytes_(Utilities.getUuid() + Utilities.getUuid() + Utilities.getUuid() + Date.now() + Math.random());
-    const dn = pmod_(b2n_(sha256_(seed)), P256.n - 1n) + 1n;
+    const dn = pmod_(b2n_(sha256_(seed)), P256.n - N1_) + N1_;
     const Q = pmul_(dn);
     d = dn.toString(16); pub = b64u_([4].concat(n2b_(Q[0], 32), n2b_(Q[1], 32)));
     props.setProperty('VAPID_D', d); props.setProperty('VAPID_PUB', pub);
