@@ -740,8 +740,7 @@ function clientList(list, m){
     return `<div class="card clickable" onclick="showClient('${jsq(c.id)}')"><div class="row between"><div class="grow"><h3>${esc(c.name)}</h3>
       <div class="meta">${esc(c.area||"")}${c.phone?" · <bdi>"+esc(c.phone)+"</bdi>":""}${visits?" · "+AR(visits)+" زيارة":""}</div></div>
       ${bd?`<span class="tag gold">🎂 ميلادها هالشهر</span>`:""}${c.feedback?`<span class="tag warn">ملاحظة</span>`:""}</div>
-      ${c.notes?`<p class="meta">${esc(c.notes)}</p>`:""}
-      ${c.phone?`<div class="btns">${locAskBtn(c.phone)}</div>`:""}</div>`;
+      ${c.notes?`<p class="meta">${esc(c.notes)}</p>`:""}</div>`;
   }).join("");
 }
 function showClient(id){
@@ -921,7 +920,6 @@ function giftCard(g){
       <div class="meta">${st==="unsent"?"لسى ما أرسلتيها":`أُرسلت ${shortDate(g.sent)||"—"}${exp?` · تنتهي ${shortDate(exp)}`:""}`}${g.used?` · استُخدمت ${shortDate(g.used)}`:""}</div></div>
       <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">${tag}<span class="tag violet">${g._src==="client"?"مهداة من عميلة":"هدية من نوفمبر"}</span></div></div></div>
     <div class="btns"><button class="btn sm wa" onclick="openSample('${jsq(g.id)}')">${I.wa} إرسال</button><button class="btn sm soft" onclick="giftAppt('${jsq(g.id)}')">📅 موعد</button><button class="btn sm ghost" onclick="formGift('${jsq(g.id)}')">${I.edit} تعديل</button></div>
-    ${giftPhone(g.to) && st!=="used" && st!=="expired" ? `<div class="btns">${locAskBtn(giftPhone(g.to), "sm soft")}</div>` : ""}
     ${st==="unsent"?`<div class="btns"><button class="btn sm" onclick="markGiftSent('${jsq(g.id)}')">${CHECK} أرسلتها</button></div>`:""}
     ${canUse?`<div class="btns"><button class="btn sm" onclick="useGift('${jsq(g.id)}','')">${CHECK} استخدمتها${g.part?" كلها":""}</button>
       ${!g.part?`<button class="btn sm soft" onclick="useGift('${jsq(g.id)}','مساج')">باقي أظافر</button><button class="btn sm soft" onclick="useGift('${jsq(g.id)}','أظافر')">باقي مساج</button>`:""}</div>`:""}
@@ -970,6 +968,7 @@ function showGift(id){
       ${row("استُخدمت", g.used ? niceDate(g.used) : "")}
       ${g.part ? row("الباقي", `<span style="color:var(--gold)">${giftLeft(g)}</span>`) : ""}
     </div>
+    ${giftLocBox(g)}
     ${st==="unsent" ? `<button class="btn block" onclick="markGiftSent('${jsq(g.id)}')">${CHECK} أرسلتها (تبدأ الصلاحية من اليوم)</button>` : ""}
     ${canUse ? `<label class="f">وش استخدمت؟</label>
       <button class="btn block" onclick="useGift('${jsq(g.id)}','')">${CHECK} استخدمتها كلها</button>
@@ -1290,6 +1289,18 @@ async function swapGiftFiles(){
 const LOC_DEF = "مساء الخير 💜\nلطفاً زودينا باللوكيشن ورقم البيت، وصورة للمدخل إن وجدت\nننتظرك بكل حُب ✨";
 const locAskText = () => (DB.messages.find(m => m.title === "طلب اللوكيشن") || {}).text || LOC_DEF;
 const locAskBtn = (phone, cls) => phone ? `<a class="btn ${cls||"sm soft"}" href="${waLink(phone, locAskText())}" target="_blank" onclick="event.stopPropagation()">📍 اطلبي لوكيشنها</a>` : "";
+/* داخل القيفت كارد: اطلبي لوكيشن صاحبة الهدية (وإذا ما فيه رقم، تكتبينه هنا وينحفظ بملفها) */
+function giftLocBox(g){
+  if(!g.to) return "";
+  const ph = giftPhone(g.to);
+  return `<label class="f">صاحبة الهدية (${esc(g.to)})</label>
+    ${ph ? `<div class="btns">${locAskBtn(ph, "soft")}<button class="btn ghost" onclick="openGiftPerson(${esc(JSON.stringify(String(g.to).trim()))})">👤 ملفها وعنوانها</button></div>`
+      : `<div class="two"><input class="inp" id="gl_phone" type="tel" placeholder="رقم جوالها 05xxxxxxxx"><button class="btn soft" onclick="giftLocAsk(${esc(JSON.stringify(String(g.to).trim()))},'${jsq(g.id)}')">📍 احفظيه واطلبي لوكيشنها</button></div>`}`;
+}
+function giftLocAsk(name, gid){
+  const ph = val("gl_phone").trim(); if(!phoneIntl(ph)) return toast("اكتبي رقم جوالها صح");
+  saveGiftClient(name, ph); window.open(waLink(ph, locAskText()), "_blank"); setTimeout(() => showGift(gid), 400);
+}
 function giftPhone(name){ const c = DB.clients.find(x => x.name === String(name||"").trim()); return c && c.phone ? String(c.phone) : ""; }
 function giftWa(who, noText){
   if(!SAMPLE) return; const g = SAMPLE.g;
@@ -1906,7 +1917,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-09d";
+const BUILD = "2026-12-09e";
 let lastVerCheck = 0, newBuild = "";
 function goNewBuild(){ if(newBuild) location.replace(location.pathname + "?v=" + encodeURIComponent(newBuild) + location.hash); }
 async function checkVersion(){
