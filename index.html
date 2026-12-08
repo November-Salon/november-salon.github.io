@@ -253,7 +253,7 @@ messages: [
  ["wa", "تذكير لمن كانت بتحجز", "أهلاً فيكِ 💜\nلو ما زلتِ مهتمة بالخدمة، يسعدنا نرتب لك موعدك✨"],
  ["wa", "توفر الموعد وتأكيد المعلومات (قبل فريشا)", "متوفر يوم الساعة مساءً ✨💜\n\nنأكد معك تفاصيل طلبك:\nالاسم:\nاليوم والساعة:\nالخدمة:\n\nنرجو الرد بـ «تأكيد» لتأكيد الحجز 💜\nو تشاركينا اللوكيشن وصورة باب البيت"],
  ["wa", "تأكيد الحجز", "تم تأكيد حجز موعدك💜\nالاسم:\nاليوم والساعة:\nالخدمة:\n\nسعدنا بخدمتك✨"],
- ["wa", "طلب اللوكيشن", "مساء الخير 💜\nلطفاً زودينا باللوكيشن ورقم البيت، وصورة للمدخل إن وجدت\nننتظرك بكل حُب ✨"],
+ ["wa", "طلب اللوكيشن", "مساء الخير 💜\nلطفاً زودينا باللوكيشن ورقم البيت، وصورة للمدخل إن وجدت."],
  ["wa", "عند الوصول", "وصلنا لتقديم الخدمة ✨\nبانتظارك عند الباب"],
  ["wa", "رد على الدعاء (الله يعافيك)", "الله يعافيك، في خدمتك دائمًا💜"],
  ["wa", "رد على الدعاء (وإياك)", "واياك يارب، في خدمتك دائمًا💜"],
@@ -1286,7 +1286,7 @@ async function swapGiftFiles(){
   if(s0) await giftFilePut(id + ":card", s0);
   toast("تبدّلوا ✓"); openSample(id);
 }
-const LOC_DEF = "مساء الخير 💜\nلطفاً زودينا باللوكيشن ورقم البيت، وصورة للمدخل إن وجدت\nننتظرك بكل حُب ✨";
+const LOC_DEF = "مساء الخير 💜\nلطفاً زودينا باللوكيشن ورقم البيت، وصورة للمدخل إن وجدت.";
 const locAskText = () => (DB.messages.find(m => m.title === "طلب اللوكيشن") || {}).text || LOC_DEF;
 const locAskBtn = (phone, cls) => phone ? `<a class="btn ${cls||"sm soft"}" href="${waLink(phone, locAskText())}" target="_blank" onclick="event.stopPropagation()">📍 اطلبي لوكيشنها</a>` : "";
 /* داخل القيفت كارد: اطلبي لوكيشن صاحبة الهدية (وإذا ما فيه رقم، تكتبينه هنا وينحفظ بملفها) */
@@ -1917,7 +1917,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-09e";
+const BUILD = "2026-12-09f";
 let lastVerCheck = 0, newBuild = "";
 function goNewBuild(){ if(newBuild) location.replace(location.pathname + "?v=" + encodeURIComponent(newBuild) + location.hash); }
 async function checkVersion(){
