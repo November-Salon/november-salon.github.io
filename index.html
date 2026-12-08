@@ -816,6 +816,11 @@ function shareInfAddress(id){
   const x = DB.influencers.find(i => i.id === id), l = infLoc(id); if(!x || !l) return toast("ما فيه عنوان محفوظ");
   shareAddrText({...l, name: x.name});
 }
+function shareInfFromForm(){
+  const l = {name: val("f_name"), area: val("c_area"), door: val("c_door"), location: val("c_loc"), entry: val("c_entry")};
+  if(!l.area && !l.location && !l.door) return toast("اكتبي الحي أو الصقي رابط اللوكيشن أول");
+  shareAddrText(l);
+}
 function shareAddress(id){
   const c = DB.clients.find(x => x.id === id); if(!c) return; shareAddrText(c);
 }
@@ -1401,7 +1406,7 @@ function vInfluencers(){
         ${x.phone?`<a class="btn sm wa" href="${waLink(x.phone, outreachText(x.id))}" target="_blank">${I.wa} رسالة التعاون</a>
           <a class="btn sm soft" href="${waLink(x.phone, after)}" target="_blank">${I.wa} بعد الموافقة</a>
           <button class="btn sm soft" onclick="openCoverage('${jsq(x.phone)}')">📍 خارج التغطية</button>`:""}
-        ${infLoc(x.id)?`<button class="btn sm soft" onclick="shareInfAddress('${jsq(x.id)}')">📤 عنوانها</button>`:""}
+        ${infLoc(x.id)?`<button class="btn sm soft" style="flex-basis:100%" onclick="shareInfAddress('${jsq(x.id)}')">📤 أرسلي عنوانها (للمعالجة أو السواق)</button>`:""}
         ${ttUrl?`<a class="btn sm ghost" href="${esc(ttUrl)}" target="_blank">${I.link} تيك توك</a>`:""}
         ${st==="done"||st==="booked"?`<button class="btn sm" onclick="infPosted('${jsq(x.id)}')">${CHECK} نشرت</button>`:""}
         ${st!=="cancel"&&st!=="posted" ? `<button class="btn sm" onclick="quickInfAppt('${jsq(x.id)}')">📅 ${infAppt(x.id) ? "موعدها" : "حددي موعد"}</button>` : ""}
@@ -1780,7 +1785,7 @@ function formInf(id){
     <input type="hidden" id="c_door_photo" value="${esc(l.doorPhoto||"")}">
     <div class="btns" style="margin-top:6px"><label class="btn sm soft" style="cursor:pointer">📷 ${l.doorPhoto?"غيّري الصورة":"أضيفي صورة"}<input type="file" accept="image/*" style="display:none" onchange="pickDoor(this)"></label>
       <button class="btn sm ghost" onclick="setDoor('')">شيلي الصورة</button></div>
-    ${l.area||l.location||l.door?`<button class="btn soft block" style="margin-top:8px" onclick="shareInfAddress('${jsq(id||"")}')">📤 أرسلي عنوانها (للمعالجة أو السواق)</button>`:""}`; })()}
+    <button class="btn soft block" style="margin-top:10px" onclick="shareInfFromForm()">📤 أرسلي عنوانها (للمعالجة أو السواق)</button>`; })()}
     ${T("f_notes","ملاحظات",x.notes||"")}
     <div class="meta" style="margin-top:6px">الحالة تنحسب تلقائي من الموعد والنشر، مثل الشيت.</div>
     ${actions(`saveInf('${id||""}')`, id?`remove('influencers','${id}');closeSheet()`:"")}`);
@@ -1860,7 +1865,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-08b";
+const BUILD = "2026-12-08c";
 let lastVerCheck = 0, newBuild = "";
 function goNewBuild(){ if(newBuild) location.replace(location.pathname + "?v=" + encodeURIComponent(newBuild) + location.hash); }
 async function checkVersion(){
