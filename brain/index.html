@@ -143,8 +143,8 @@ body.sultan .btn{background:linear-gradient(135deg,#5AB0EA,#3A8AC8)}
 <div class="toast" id="toast"></div>
 <script>
 /* ============ Brain Dump 🧠 ============ */
-const BUILD = "2026-12-08a";
-const SULTAN_BIRTH = "2026-09-01", SULTAN_WEEKS = 26; // انولد بالأسبوع ٢٦
+const BUILD = "2026-12-08b";
+const SULTAN_BIRTH = "2026-09-01", SULTAN_DUE = "2026-12-07"; // موعد ولادته المفروض
 const SECTIONS = [
   {k:"life", e:"🏠", n:"حياة"}, {k:"work", e:"💼", n:"شغل"},
   {k:"random", e:"🎲", n:"عشوائيات"}, {k:"talk", e:"💬", n:"سوالف إذا شفتك"},
@@ -333,7 +333,7 @@ function toggleDone(id){
 /* ---------- عالم سلطان ---------- */
 function ages(){
   const b = new Date(SULTAN_BIRTH + "T00:00:00"), now = new Date(); now.setHours(0,0,0,0);
-  const due = new Date(b.getTime() + (40 - SULTAN_WEEKS) * 7 * 864e5);
+  const due = new Date(SULTAN_DUE + "T00:00:00");
   function md(from){ let m = (now.getFullYear() - from.getFullYear()) * 12 + now.getMonth() - from.getMonth(); let ref = new Date(from); ref.setMonth(ref.getMonth() + m);
     if(ref > now){ m--; ref = new Date(from); ref.setMonth(ref.getMonth() + m); } return {m, d: Math.round((now - ref) / 864e5)}; }
   const real = md(b), days = Math.round((now - b) / 864e5);
