@@ -288,7 +288,7 @@ occasions: [
  ["2027-11-26","الجمعة البيضاء","عروض نوفمبر"]
 ].map(([date,name,note],i)=>({id:"occ-"+i,date,name,note})),
 
-appointments:[], clients:[], content:[], ideas:[], influencers:[], gifts:[], infmedia:[], giftmeta:[], infloc:[]
+appointments:[], clients:[], content:[], ideas:[], influencers:[], gifts:[], infmedia:[], giftmeta:[], infloc:[], infstate:[]
 };
 
 /* ---------- المخزن والمزامنة ---------- */
@@ -1378,11 +1378,15 @@ function occCard(o){
 /* المشاهير */
 const INF_ST = [["reply","بانتظار الرد","بانتظار الرد"],["wait","بانتظار موعد","وافقت - بانتظار تحديد موعد"],["booked","موعد محدد","موعد محدد"],["done","بانتظار النشر","تمت الخدمة - بانتظار النشر"],["posted","نشرت ✓","تم النشر"]];
 const INF_CANCEL = "تكنسلت / رفضت";
-const infCancelled = x => /رفض|كنسل|ملغ/.test(String(x.status||""));
+/* عمود «الحالة» في الشيت معادلة، فالحالات اليدوية (بانتظار الرد / تكنسلت) تنحفظ في تبويب مخفي infstate */
+const infOv = x => ((DB.infstate || []).find(r => r.id === x.id) || {}).status;
+function setInfState(id, status){ const cur = (DB.infstate || []).find(r => r.id === id); if(cur || status) upsert("infstate", {id, status: status || "", at: today()}); }
+const infCancelled = x => { const o = infOv(x); return o !== undefined && o !== "" ? /رفض|كنسل|ملغ/.test(o) : /رفض|كنسل|ملغ/.test(String(x.status||"")); };
 function infStatus(x){
   if(x.posted === "نعم") return "posted";
   if(infCancelled(x)) return "cancel";
-  if(!x.date) return String(x.status||"") === "بانتظار الرد" ? "reply" : "wait";
+  const o = infOv(x);
+  if(!x.date) return (o ? o : String(x.status||"")) === "بانتظار الرد" ? "reply" : "wait";
   return x.date <= today() ? "done" : "booked";
 }
 function vInfluencers(){
@@ -1496,17 +1500,18 @@ function saveQuickInf(){
   upsert("appointments", {...(old||{}), id: old ? old.id : uid(), infId: x.id, client: x.name, clientId: (old && old.clientId) || "", date: qa.date, time: qa.time,
     service, duration: dur, phone: (old && old.phone) || x.phone || "", area: (old && old.area) || (infLoc(x.id) || {}).area || "",
     notes: (old && old.notes) || ("تعاون مشاهير" + (x.code ? " " + x.code : "") + " · هدية بدون مقابل"), done: (old && old.done) || "false", s_booked: (old && old.s_booked) || today()});
+  if(infOv(x)) setInfState(x.id, "-");
   upsert("influencers", {...x, date: qa.date, service: svcText + qa.extra.map(p => " · " + p.name.trim() + ": " + p.svcs.join(" + ")).join(""), status: qa.date <= today() ? INF_ST[3][2] : INF_ST[2][2]});
   selDay = qa.date; calMonth = selDay.slice(0,7);
   closeSheet(); toast(qa.date === today() ? "انضاف لمواعيد اليوم ✓ 💜" : "انحفظ الموعد ✓ 💜");
 }
-function infPosted(id){ const x = DB.influencers.find(i => i.id === id); upsert("influencers", {...x, posted:"نعم", postDate: x.postDate || today(), status:"تم النشر"}); toast("نشرت ✓ 💜"); }
+function infPosted(id){ const x = DB.influencers.find(i => i.id === id); setInfState(id, "-"); upsert("influencers", {...x, posted:"نعم", postDate: x.postDate || today(), status:"تم النشر"}); toast("نشرت ✓ 💜"); }
 function infStep(id, v){
   const x = DB.influencers.find(i => i.id === id); if(!x) return;
   if(v === "posted") return infPosted(id);
-  if(v === "cancel"){ upsert("influencers", {...x, status: INF_CANCEL}); return toast("انحفظت: تكنسلت / رفضت"); }
-  if(v === "reply") return upsert("influencers", {...x, posted:"لا", postDate:"", date:"", status:"بانتظار الرد"});
-  if(v === "wait") return upsert("influencers", {...x, posted:"لا", postDate:"", date:"", status: INF_ST[1][2]});
+  if(v === "cancel"){ setInfState(id, INF_CANCEL); upsert("influencers", {...x, status: INF_CANCEL}); return toast("انحفظت: تكنسلت / رفضت"); }
+  if(v === "reply"){ setInfState(id, "بانتظار الرد"); return upsert("influencers", {...x, posted:"لا", postDate:"", date:"", status:"بانتظار الرد"}); }
+  if(v === "wait"){ setInfState(id, "-"); return upsert("influencers", {...x, posted:"لا", postDate:"", date:"", status: INF_ST[1][2]}); }
   formInf(id); setTimeout(() => { const d = document.getElementById("f_date"); if(d){ d.focus(); } }, 300);
 }
 
@@ -1803,6 +1808,7 @@ function saveInf(id, quiet){
   const n = {...(DB.influencers.find(i => i.id === id)||{}), id: id || uid(), name, tiktok, phone:val("f_phone"), via:val("f_via"), service:val("f_service"),
     date:val("f_date"), posted:val("f_posted"), postDate:val("f_postDate"), replied:val("f_replied"), notes:val("f_notes")};
   if(n.posted === "نعم" && !n.postDate) n.postDate = today();
+  if((n.date || n.posted === "نعم") && infOv(n) && !infCancelled(n)) setInfState(n.id, "-");
   { const st = infStatus(n); if(st !== "cancel") n.status = INF_ST.find(s => s[0] === st)[2]; }
   upsert("influencers", n);
   { const l = {area:val("c_area"), door:val("c_door"), location:val("c_loc"), entry:val("c_entry"), doorPhoto:val("c_door_photo")}, cur = infLoc(n.id);
@@ -1865,7 +1871,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-08c";
+const BUILD = "2026-12-08d";
 let lastVerCheck = 0, newBuild = "";
 function goNewBuild(){ if(newBuild) location.replace(location.pathname + "?v=" + encodeURIComponent(newBuild) + location.hash); }
 async function checkVersion(){
