@@ -1448,7 +1448,7 @@ function covInForm(){
   const box = $("#covBox"); if(box.innerHTML){ box.innerHTML = ""; return; }
   box.innerHTML = `<div class="card beige" style="margin-top:8px">${covHtml(phone)}</div>`; covLink(); $("#cov_area").focus();
 }
-const PAID_DEF = "حاليًا نبحث عن دعم وتعاوناتنا تكون مقابل تجربة خدمة.\nإن شاء الله يسعدنا نتعاون معك مستقبلًا ✨";
+const PAID_DEF = "يعطيك العافية💜، حاليًا اللي نقدمه كتعاون هو خدمتين فقط مساج ومانيكير سبا؛ ونبحث عن تعاون مقابل خدمات.\n\nويشرفنا نرجع نتواصل معك مستقبلًا للإعلان بمقابل مالي، شاكرين لك وقتك وموفقه💜✨";
 const paidText = () => (DB.messages.find(m => m.title === "إعلان مدفوع (مشاهير)") || {}).text || PAID_DEF;
 function afterText(){ return (DB.messages.find(m => m.title === "بعد موافقة المشهورة") || {}).text || ""; }
 const infPhotos = id => { const m = DB.infmedia.find(r => r.id === id); return m && m.photos === "نعم" ? m : null; };
@@ -1898,7 +1898,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-08k";
+const BUILD = "2026-12-08l";
 let lastVerCheck = 0, newBuild = "";
 function goNewBuild(){ if(newBuild) location.replace(location.pathname + "?v=" + encodeURIComponent(newBuild) + location.hash); }
 async function checkVersion(){
