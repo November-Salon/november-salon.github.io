@@ -472,8 +472,8 @@ const TABS = [
  ["influencers","المشاهير",'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 3.5l2.5 5.2 5.7.8-4.1 4 1 5.6-5.1-2.7-5.1 2.7 1-5.6-4.1-4 5.7-.8z"/></svg>']
 ];
 let tab = store.get("nov_tab", "today");
-const sub = Object.assign({today:"cal", clients:"list", gifts:"valid", services:"nails", messages:"wa", content:"ig", influencers:"all"}, store.get("nov_sub2", {}));
-if(!["all","reply","wait","booked","done","posted","cancel"].includes(sub.influencers)) sub.influencers = "all";
+const sub = Object.assign({off:"postponed", today:"cal", clients:"list", gifts:"valid", services:"nails", messages:"wa", content:"ig", influencers:"all"}, store.get("nov_sub2", {}));
+if(!["all","reply","wait","booked","done","posted","cancel","gifts"].includes(sub.influencers)) sub.influencers = "all";
 let sheetOpen = false, clientQuery = "";
 function drawTabs(){
   $("#tabs").innerHTML = TABS.map(([k,l,svg]) => `<button data-tab="${k}" class="${tab===k?"on":""}">${svg}<span>${l}</span></button>`).join("");
@@ -553,6 +553,14 @@ function vToday(){
     h += pend.map(a => `<div class="card clickable" style="padding:10px 14px" onclick="formAppt('${jsq(a.id)}')">
       <div class="row between"><div><b>${esc(a.client)}</b> <span class="meta">${esc(a.service||"")}</span></div><span class="tag warn">حددي الوقت</span></div>
       ${a.notes?`<div class="meta">${esc(a.notes)}</div>`:""}</div>`).join("");
+  }
+  // مؤجلة حان وقت متابعتها
+  const dueP = DB.appointments.filter(a => a.cancelled && !a.date && a.cKind === "postponed" && a.followUp && a.followUp <= t);
+  if(dueP.length){
+    h += `<div class="section-title"><h2>⏸ مؤجلة، تابعيها</h2><span class="meta">${AR(dueP.length)}</span></div>`;
+    h += dueP.map(a => `<div class="card clickable" style="padding:10px 14px" onclick="sub.clients='cancel';sub.off='postponed';store.set('nov_sub2',sub);tab='clients';store.set('nov_tab',tab);drawTabs();render();window.scrollTo(0,0)">
+      <div class="row between"><div><b>${esc(a.client)}</b> <span class="meta">${esc(a.service||"")}</span></div><span class="tag warn">${a.followUp === t ? "اليوم" : "من " + shortDate(a.followUp)}</span></div>
+      ${a.cNote?`<div class="meta">📝 ${esc(a.cNote)}</div>`:""}</div>`).join("");
   }
   // تذكير بالمتابعة
   const follow = appts.filter(a => a.date !== selDay && ((a.date >= t && (!a.s_confirmed || !a.s_location)) || (a.date < t && a.date >= addDays(t,-14) && (!a.s_closed || !a.s_review))));
@@ -720,19 +728,27 @@ function drawClientList(){
   $("#clist").innerHTML = clientList(list, new Date().getMonth()+1);
 }
 const cancelledAppts = () => DB.appointments.filter(a => a.cancelled && !a.date);
-function cliSegs(){ const n = cancelledAppts().length; return [["list","📅 مواعيد عامة"],["gifts","🎁 قيفت كارد"],["cancel","🚫 ألغت" + (n ? " " + AR(n) : "")]]; }
+const isPost = a => a.cKind === "postponed";
+function cliSegs(){ const n = cancelledAppts().length; return [["list","📅 مواعيد عامة"],["gifts","🎁 قيفت كارد"],["cancel","⏸ مؤجلة / ملغية" + (n ? " " + AR(n) : "")]]; }
 function vCancelled(){
-  const list = cancelledAppts().sort((a,b) => String(b.cancelled).localeCompare(String(a.cancelled)));
-  let h = head("العميلات", AR(list.length) + " ألغت وما جدولت");
+  const all = cancelledAppts(), post = all.filter(isPost), canc = all.filter(a => !isPost(a));
+  const f = sub.off === "cancelled" ? "cancelled" : "postponed"; const t = today();
+  const list = f === "postponed" ? post.sort((a,b) => String(a.followUp||"9").localeCompare(String(b.followUp||"9"))) : canc.sort((a,b) => String(b.cancelled).localeCompare(String(a.cancelled)));
+  let h = head("العميلات", AR(all.length) + " مؤجلة أو ملغية");
   h += seg("clients", cliSegs());
-  h += `<div class="meta" style="margin-bottom:10px">اللي ألغت موعدها وما حددت موعد جديد. بياناتها محفوظة، اضغطي «📅 موعد جديد» لما تحدد.</div>`;
+  h += seg("off", [["postponed","⏸ مؤجلة " + AR(post.length)],["cancelled","🚫 ملغية " + AR(canc.length)]]);
+  h += `<div class="meta" style="margin-bottom:10px">${f === "postponed" ? "مرتبة حسب تاريخ المتابعة. لما تحدد اضغطي «📅 موعد جديد»." : "بياناتها محفوظة. لو رجعت اضغطي «📅 موعد جديد»."}</div>`;
   h += list.map(a => { const c = DB.clients.find(x => x.id === a.clientId); const ph = a.phone || (c && c.phone) || "";
+    const due = isPost(a) && a.followUp && a.followUp <= t;
+    const tag = isPost(a) ? `<span class="tag ${due ? "warn" : ""}">${due ? "⏰ تابعيها" : "⏸ " + (a.followUp ? shortDate(a.followUp) : "مؤجلة")}</span>` : `<span class="tag">🚫 ملغية</span>`;
     return `<div class="card"><div class="row between"><div class="grow clickable" onclick="${c ? `showClient('${jsq(c.id)}')` : `formAppt('${jsq(a.id)}')`}">
       <h3>${esc(a.client)}</h3><div class="meta">${esc(svcFull(a.service||""))}</div>
-      <div class="meta">${a.cDate ? "كان موعدها " + shortDate(a.cDate) + (a.cTime ? " · " + niceTime(a.cTime) : "") + " · " : ""}ألغت ${shortDate(a.cancelled)}</div>
-      ${a.notes ? `<div class="meta">${esc(a.notes)}</div>` : ""}</div><span class="tag warn">🚫 ألغت</span></div>
+      <div class="meta">${a.cDate ? "كان موعدها " + shortDate(a.cDate) + (a.cTime ? " · " + niceTime(a.cTime) : "") : ""}${isPost(a) && a.followUp ? (a.cDate ? " · " : "") + "المتابعة " + shortDate(a.followUp) : ""}</div>
+      ${a.cNote ? `<div class="meta">📝 ${esc(a.cNote)}</div>` : ""}${a.notes ? `<div class="meta">${esc(a.notes)}</div>` : ""}</div>${tag}</div>
       <div class="btns"><button class="btn sm" onclick="formAppt('${jsq(a.id)}')">📅 موعد جديد</button>
-      ${ph ? `<a class="btn sm wa" href="${waLink(ph, "")}" target="_blank">${I.wa} واتساب</a>` : ""}</div></div>`; }).join("") || `<div class="empty">ما فيه أحد ألغت 💜</div>`;
+      ${ph ? `<a class="btn sm wa" href="${waLink(ph, "")}" target="_blank">${I.wa} واتساب</a>` : ""}
+      ${isPost(a) ? `<button class="btn sm soft" onclick="postponeAppt('${jsq(a.id)}')">⏸ غيّري التاريخ</button><button class="btn sm ghost" onclick="cancelAppt('${jsq(a.id)}')">🚫 ملغية</button>`
+                  : `<button class="btn sm soft" onclick="postponeAppt('${jsq(a.id)}')">⏸ خليها مؤجلة</button>`}</div></div>`; }).join("") || `<div class="empty">${f === "postponed" ? "ما فيه مواعيد مؤجلة." : "ما فيه مواعيد ملغية."} 💜</div>`;
   return h;
 }
 function vGiftPeople(){
@@ -787,7 +803,7 @@ function showClient(id){
     ${c.notes?`<label class="f">ملاحظاتها</label><div class="card"><p style="margin:0">${esc(c.notes)}</p></div>`:""}
     ${c.feedback?`<label class="f">ملاحظات وشكاوى</label><div class="card"><p style="margin:0">${esc(c.feedback)}</p></div>`:""}
     <label class="f">مواعيدها (${AR(appts.length)})</label>
-    ${appts.length ? appts.map(a => `<div class="card clickable" style="padding:10px 14px" onclick="formAppt('${jsq(a.id)}')"><div class="row between"><b>${a.date ? niceDate(a.date) : a.cancelled ? "🚫 ألغت" + (a.cDate ? " (كان " + shortDate(a.cDate) + ")" : "") : "⏳ بدون موعد بعد"}${a.time ? " · " + niceTime(a.time) : ""}</b><span class="tag ${stepsDone(a)===STEPS.length?"ok":""}">${AR(stepsDone(a))}/${AR(STEPS.length)} ✓</span></div>
+    ${appts.length ? appts.map(a => `<div class="card clickable" style="padding:10px 14px" onclick="formAppt('${jsq(a.id)}')"><div class="row between"><b>${a.date ? niceDate(a.date) : a.cancelled ? (a.cKind==="postponed" ? "⏸ مؤجلة" + (a.followUp ? " (تابعيها " + shortDate(a.followUp) + ")" : "") : "🚫 ملغية") + (a.cDate ? " (كان " + shortDate(a.cDate) + ")" : "") : "⏳ بدون موعد بعد"}${a.time ? " · " + niceTime(a.time) : ""}</b><span class="tag ${stepsDone(a)===STEPS.length?"ok":""}">${AR(stepsDone(a))}/${AR(STEPS.length)} ✓</span></div>
       <div class="meta">${esc(a.service||"")}${a.duration?" · "+esc(a.duration)+" د":""}${a.area?" · "+esc(a.area):""}</div>${a.notes?`<div class="meta">${esc(a.notes)}</div>`:""}</div>`).join("") : `<div class="meta">ما فيه زيارات مسجلة.</div>`}
     <label class="f">القيفت كارد (${AR(cGifts.length)})</label>
     ${cGifts.length ? cGifts.map(g => `<div class="card clickable" style="padding:10px 14px" onclick="showGift('${jsq(g.id)}')"><div class="row between"><div><b>${g.to===c.name?"مهداة لها":"أهدتها لـ "+esc(g.to)}</b> <span class="meta">${esc(g.type||"")}${g.no?" · "+esc(g.no):""}</span><div class="meta">${esc(g.service||"")}${g.part?` · <b>${giftLeft(g)}</b>`:""}</div></div>
@@ -1672,17 +1688,37 @@ function formAppt(id, clientId, preset){
     ${T("c_health","صحتها وحساسية", (c0 && c0.health) || "", "مثلًا: حامل، حساسية من زيت")}
     <div class="meta">العنوان والصورة والصحة تنحفظ بملفها، وتطلع لك بكل مواعيدها الجاية.</div>
     ${T("a_notes","ملاحظات الموعد", a.notes||"", "مثلًا: بيرثداي، تحب ضغط خفيف")}
-    ${id && !a.cancelled ? `<button class="btn soft block" style="margin-top:18px" onclick="cancelAppt('${jsq(id)}')">🚫 ألغت وما جدولت (تنحفظ بياناتها)</button>` : ""}
-    ${a.cancelled ? `<div class="banner" style="margin-top:14px">🚫 هالموعد ملغي${a.cDate ? " (كان " + shortDate(a.cDate) + (a.cTime ? " " + niceTime(a.cTime) : "") + ")" : ""}. حطي يوم ووقت جديد واحفظي يرجع موعد عادي.</div>` : ""}
+    ${id ? `<div class="btns" style="margin-top:18px"><button class="btn soft" onclick="postponeAppt('${jsq(id)}')">⏸ ${a.cKind==="postponed"?"غيّري وقت المتابعة":"مؤجلة"}</button>
+      ${a.cancelled && a.cKind !== "postponed" ? "" : `<button class="btn soft" onclick="cancelAppt('${jsq(id)}')">🚫 ملغية</button>`}</div>
+      <div class="meta">تنشال من التقويم والتذكيرات، وتنحفظ بياناتها في العميلات تحت «⏸ مؤجلة / ملغية».</div>` : ""}
+    ${a.cancelled ? `<div class="banner" style="margin-top:14px">${a.cKind==="postponed" ? "⏸ مؤجلة" + (a.followUp ? "، تابعيها " + shortDate(a.followUp) : "") : "🚫 ملغية"}${a.cDate ? " (كان " + shortDate(a.cDate) + (a.cTime ? " " + niceTime(a.cTime) : "") + ")" : ""}. حطي يوم ووقت جديد واحفظي يرجع موعد عادي.</div>` : ""}
     ${actions(`saveAppt('${id||""}')`, id?`remove('appointments','${id}');closeSheet()`:"")}`);
 }
-function cancelAppt(id){
+function offAppt(id, extra){
   const a = DB.appointments.find(x => x.id === id); if(!a) return;
-  if(!confirm("ألغت؟ ينشال من التقويم والتذكيرات، وتنحفظ بياناتها تحت «🚫 ألغت» في العميلات.")) return;
-  const n = {...a, cancelled: today(), cDate: a.date || a.cDate || "", cTime: a.time || a.cTime || "", date: "", time: "", eventId: ""};
+  const n = {...a, cancelled: a.cancelled || today(), cDate: a.date || a.cDate || "", cTime: a.time || a.cTime || "", date: "", time: "", eventId: "", ...extra};
   if(a.eventId){ queue({action:"del", col:"appointments", id}); }
   upsert("appointments", n);
-  closeSheet(); toast("انحفظت تحت «🚫 ألغت» في العميلات ✓");
+}
+function cancelAppt(id){
+  if(!confirm("ملغية؟ تنشال من التقويم والتذكيرات، وتنحفظ بياناتها في العميلات تحت «🚫 ملغية».")) return;
+  offAppt(id, {cKind: "cancelled", followUp: ""});
+  closeSheet(); sub.clients = "cancel"; sub.off = "cancelled"; store.set("nov_sub2", sub); toast("انحفظت تحت «🚫 ملغية» ✓");
+}
+function postponeAppt(id){
+  const a = DB.appointments.find(x => x.id === id); if(!a) return; const t = today();
+  const chips = [["بعد ٣ أيام",3],["بعد أسبوع",7],["بعد أسبوعين",14],["بعد شهر",30]];
+  openSheet(`<h2>⏸ مؤجلة: ${esc(a.client)}</h2>
+    <div class="meta">متى نتابع معها؟ يطلع لك تذكير في «اليوم» بهالتاريخ.</div>
+    <div class="btns" style="margin-top:10px">${chips.map(([l,n]) => `<button class="btn sm soft" onclick="$('#pp_date').value='${addDays(t,n)}'">${l}</button>`).join("")}</div>
+    ${F("pp_date","تاريخ المتابعة", a.followUp || addDays(t,7), "date")}
+    ${T("pp_note","السبب / ملاحظة (اختياري)", a.cNote || "", "مثلًا: مسافرة، تبي بعد الراتب")}
+    ${actions(`savePostpone('${jsq(id)}')`)}`);
+}
+function savePostpone(id){
+  const d = val("pp_date"); if(!d) return toast("اختاري تاريخ المتابعة");
+  offAppt(id, {cKind: "postponed", followUp: d, cNote: val("pp_note")});
+  closeSheet(); sub.clients = "cancel"; sub.off = "postponed"; store.set("nov_sub2", sub); toast("مؤجلة ✓ نذكرك " + shortDate(d));
 }
 function fillApptClient(name){
   const c = DB.clients.find(x => x.name === String(name).trim()); if(!c) return;
@@ -1713,9 +1749,9 @@ function saveAppt(id){
   const old = DB.appointments.find(x => x.id === id) || (pendingEventId ? {eventId: pendingEventId} : {});
   upsert("appointments", {...old, id: id || uid(), client:name, clientId:c.id, date:val("a_date"), time:val("a_time"), service:val("a_service"),
     duration:val("a_dur"), phone:val("a_phone"), area:val("a_area"), notes:val("a_notes"), done: old.done || "false", s_booked: old.s_booked || (id ? "" : today()),
-    cancelled: val("a_date") ? "" : (old.cancelled || "")});
+    cancelled: val("a_date") ? "" : (old.cancelled || ""), ...(val("a_date") ? {cKind:"", followUp:""} : {})});
   if(val("a_date")){ selDay = val("a_date"); calMonth = selDay.slice(0,7); }
-  closeSheet(); toast(val("a_date") ? "انحفظ ✓" : old.cancelled ? "انحفظ ✓ (باقي تحت «🚫 ألغت»)" : "انحفظ ✓ وبيطلع تحت «بانتظار تحديد الموعد»");
+  closeSheet(); toast(val("a_date") ? "انحفظ ✓" : old.cancelled ? "انحفظ ✓ (باقي تحت «مؤجلة / ملغية»)" : "انحفظ ✓ وبيطلع تحت «بانتظار تحديد الموعد»");
 }
 function formTask(){ openSheet(`<h2>مهمة جديدة</h2>${F("t_text","المهمة","")}${actions("saveCheck('tasks','')")}`); }
 function editCheck(col, id){
@@ -1949,7 +1985,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-09h";
+const BUILD = "2026-12-09i";
 let lastVerCheck = 0, newBuild = "";
 function goNewBuild(){ if(newBuild) location.replace(location.pathname + "?v=" + encodeURIComponent(newBuild) + location.hash); }
 async function checkVersion(){
