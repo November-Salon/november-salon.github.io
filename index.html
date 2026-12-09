@@ -497,7 +497,7 @@ function render(){
   if(tab === "clients"){ const s = $("#q"); if(s && document.activeElement !== s && clientQuery){ s.value = clientQuery; } }
 }
 function fabAction(){
-  if(tab==="today") return sub.today==="tasks" ? ()=>formTask() : ()=>formAppt(null, null, {date: selDay});
+  if(tab==="today") return sub.today!=="cal" ? ()=>formTask() : ()=>formAppt(null, null, {date: selDay});
   if(tab==="clients") return sub.clients === "gifts" ? ()=>formGift(null,{_src:"client"}) : ()=>formClient();
   if(tab==="services") return ()=>formService({cat:sub.services});
   if(tab==="messages") return sub.messages === "send" ? ()=>formGift(null,{_src:"client"}) : ()=>formMessage({cat:sub.messages});
@@ -531,11 +531,22 @@ function vToday(){
   h += `<div class="stat"><div class="card beige"><div class="num">${AR(todays.length)}</div><div class="lbl">مواعيد اليوم</div></div>
         <div class="card beige"><div class="num">${AR(week.length)}</div><div class="lbl">مواعيد هذا الأسبوع</div></div></div>`;
   soon.forEach(o => { const n = daysUntil(o.date); h += `<div class="banner">🗓 ${esc(o.name)} ${n===0?"اليوم":"بعد "+AR(n)+" يوم"}. ${esc(o.note||"")}</div>`; });
-  h += seg("today", [["cal","التقويم والمواعيد"],["tasks","مهام اليوم"]]);
+  const genOpen = DB.tasks.filter(x => isGen(x) && !isDone(x.done)).length;
+  h += seg("today", [["cal","التقويم والمواعيد"],["tasks","مهام اليوم"],["general","مهام عامة" + (genOpen ? " " + AR(genOpen) : "")]]);
   if(sub.today === "tasks"){
-    const list = DB.tasks.slice().sort(byOrder); const done = list.filter(x => isDone(x.done)).length;
-    h += `<div class="card">${progress(done, list.length)}${list.map(x => checkRow("tasks", x)).join("") || `<div class="empty">ما فيه مهام. اضغطي + وأضيفي.</div>`}</div>`;
+    const list = DB.tasks.filter(x => !isGen(x)).sort(byOrder); const done = list.filter(x => isDone(x.done)).length;
+    h += `<div class="card">${progress(done, list.length)}${list.map(x => checkRow("tasks", x)).join("") || `<div class="empty">ما فيه مهام اليوم. اضغطي + وأضيفي.</div>`}</div>`;
     if(list.length) h += `<button class="btn ghost block" onclick="resetChecks('tasks')">يوم جديد: شيلي كل العلامات</button>`;
+    return h;
+  }
+  if(sub.today === "general"){
+    const open = DB.tasks.filter(x => isGen(x) && !isDone(x.done)).sort(byOrder), fin = DB.tasks.filter(x => isGen(x) && isDone(x.done)).sort(byOrder);
+    h += `<div class="meta" style="margin-bottom:8px">أشياء مو مستعجلة، تبقى هنا لين تخلصينها. اضغطي ✏️ عشان تنقلينها لمهام اليوم.</div>`;
+    h += `<div class="card">${open.map(x => checkRow("tasks", x)).join("") || `<div class="empty">ما فيه مهام عامة. اضغطي + وأضيفي.</div>`}</div>`;
+    if(fin.length){
+      h += `<div class="section-title"><h2>خلصت ✓</h2><span class="meta">${AR(fin.length)}</span></div><div class="card">${fin.map(x => checkRow("tasks", x)).join("")}</div>`;
+      h += `<button class="btn ghost block" onclick="if(confirm('تحذفين المهام اللي خلصت؟')){DB.tasks.filter(x => isGen(x) && isDone(x.done)).forEach(x => remove('tasks', x.id));toast('تم ✓')}">احذفي اللي خلصت</button>`;
+    }
     return h;
   }
   h += calendarGrid();
@@ -607,6 +618,7 @@ function calendarGrid(){
 }
 function moveMonth(n){ let [y, m] = calMonth.split("-").map(Number); m += n; if(m < 1){ m = 12; y--; } if(m > 12){ m = 1; y++; } calMonth = y + "-" + pad(m); render(); }
 function progress(done, total){ const p = total ? Math.round(done/total*100) : 0; return `<div class="row between meta"><span>خلصتي ${AR(done)} من ${AR(total)}</span><span>${p===100&&total?"كلها ✓ 💜":""}</span></div><div class="progress"><i style="width:${p}%"></i></div>`; }
+const isGen = x => x.list === "general";
 function checkRow(col, x){
   return `<div class="check ${isDone(x.done)?"done":""}" onclick="toggleDone('${col}','${jsq(x.id)}')"><span class="box">${CHECK}</span><span class="txt">${esc(x.text)}</span>
   <button class="x" onclick="event.stopPropagation();editCheck('${col}','${jsq(x.id)}')" aria-label="تعديل">${I.edit}</button></div>`;
@@ -1753,10 +1765,12 @@ function saveAppt(id){
   if(val("a_date")){ selDay = val("a_date"); calMonth = selDay.slice(0,7); }
   closeSheet(); toast(val("a_date") ? "انحفظ ✓" : old.cancelled ? "انحفظ ✓ (باقي تحت «مؤجلة / ملغية»)" : "انحفظ ✓ وبيطلع تحت «بانتظار تحديد الموعد»");
 }
-function formTask(){ openSheet(`<h2>مهمة جديدة</h2>${F("t_text","المهمة","")}${actions("saveCheck('tasks','')")}`); }
+const TASK_LISTS = [["today","☀️ مهام اليوم (تتصفّر كل يوم)"],["general","📋 مهام عامة (تبقى لين تخلص)"]];
+function formTask(){ openSheet(`<h2>مهمة جديدة</h2>${F("t_text","المهمة","")}${S("t_list","وين؟", sub.today === "general" ? "general" : "today", TASK_LISTS)}${actions("saveCheck('tasks','')")}`); }
 function editCheck(col, id){
   const x = DB[col].find(i => i.id === id);
   openSheet(`<h2>تعديل</h2>${F("t_text", col==="tasks"?"المهمة":"الغرض", x.text)}
+   ${col==="tasks"?S("t_list","وين؟", isGen(x) ? "general" : "today", TASK_LISTS):""}
    ${col==="prep"?S("t_group","القسم",x.group,[["قبل الموعد","قبل الموعد"],["للكل","للكل"],["أظافر","أظافر"],["مساج","مساج"],["بيرثداي","بيرثداي"]]):""}
    ${actions(`saveCheck('${col}','${id}')`, `remove('${col}','${id}');closeSheet()`)}`);
 }
@@ -1764,7 +1778,7 @@ function saveCheck(col, id){
   const text = val("t_text"); if(!text) return;
   const old = DB[col].find(i => i.id === id);
   const order = old ? old.order : String(Math.max(0, ...DB[col].map(x => Number(x.order)||0)) + 1);
-  upsert(col, {...(old||{}), id: id || uid(), text, done: old ? old.done : "false", order, ...(col==="prep" ? {group: val("t_group")} : {})});
+  upsert(col, {...(old||{}), id: id || uid(), text, done: old ? old.done : "false", order, ...(col==="prep" ? {group: val("t_group")} : {}), ...(col==="tasks" ? {list: val("t_list") === "general" ? "general" : ""} : {})});
   closeSheet();
 }
 function formClient(id){
@@ -1985,7 +1999,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-09i";
+const BUILD = "2026-12-09j";
 let lastVerCheck = 0, newBuild = "";
 function goNewBuild(){ if(newBuild) location.replace(location.pathname + "?v=" + encodeURIComponent(newBuild) + location.hash); }
 async function checkVersion(){
