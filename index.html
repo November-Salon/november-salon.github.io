@@ -719,7 +719,7 @@ function drawClientList(){
   $("#clist").innerHTML = clientList(list, new Date().getMonth()+1);
 }
 function vGiftPeople(){
-  let h = head("العميلات", AR(DB.gifts.length) + " قيفت كارد");
+  let h = head("العميلات", AR(cliGifts().length) + " قيفت كارد");
   h += seg("clients", [["list","📅 مواعيد عامة"],["gifts","🎁 قيفت كارد"]]);
   h += `<div class="btns" style="margin-bottom:10px"><button class="btn wa" onclick="formGift(null,{_src:'client'})">+ مهداة من عميلة</button>
       <button class="btn soft" onclick="formGift(null,{_src:'november'})">+ هدية من نوفمبر</button></div>`;
@@ -897,15 +897,17 @@ function giftState(g){
   return "valid";
 }
 const giftLeft = g => g.part ? "باقي " + (String(g.part).includes("مساج") ? "المانيكير" : "المساج") : "";
+const isInfGift = g => /^AD-/i.test(String(g.no||"").trim()) || String(g.from||"").trim() === "فريق نوفمبر";
+const cliGifts = () => DB.gifts.filter(g => !isInfGift(g));
 function vGiftsBody(q){
-  const f = sub.gifts;
-  const cnt = k => DB.gifts.filter(g => k === "valid" ? ["valid","soon"].includes(giftState(g)) : giftState(g) === k).length;
-  let list = DB.gifts.filter(g => f === "valid" ? ["valid","soon"].includes(giftState(g)) : giftState(g) === f);
+  const f = sub.gifts; const GL = cliGifts();
+  const cnt = k => GL.filter(g => k === "valid" ? ["valid","soon"].includes(giftState(g)) : giftState(g) === k).length;
+  let list = GL.filter(g => f === "valid" ? ["valid","soon"].includes(giftState(g)) : giftState(g) === f);
   if(f === "unsent") list.sort((a,b) => String(a.no).localeCompare(String(b.no)));
   if(q) list = list.filter(g => [g.to, g.from, g.no, giftPhone(g.to), giftPhone(g.from)].join(" ").includes(q));
   if(f !== "unsent") list.sort((a,b) => f === "valid" || f === "soon" ? String(giftExp(a)).localeCompare(String(giftExp(b))) : String(b.sent).localeCompare(String(a.sent)));
   let h = seg("gifts", [["unsent","لم ترسل " + AR(cnt("unsent"))],["valid","صالحة " + AR(cnt("valid"))],["soon","قربت تنتهي " + AR(cnt("soon"))],["used","مستخدمة " + AR(cnt("used"))],["expired","منتهية " + AR(cnt("expired"))]]);
-  h += list.map(giftCard).join("") || `<div class="empty">${DB.gifts.length ? "ما فيه قيفت كارد بهالحالة." : apiUrl() ? "ما فيه قيفت كارد للحين." : "التطبيق مو مربوط بقوقل شيت، فما تطلع القيفت كاردات اللي عندكم."}</div>`;
+  h += list.map(giftCard).join("") || `<div class="empty">${GL.length ? "ما فيه قيفت كارد بهالحالة." : apiUrl() ? "ما فيه قيفت كارد للحين." : "التطبيق مو مربوط بقوقل شيت، فما تطلع القيفت كاردات اللي عندكم."}</div>`;
   return h;
 }
 function giftCard(g){
@@ -1421,8 +1423,10 @@ function vInfluencers(){
   const all = DB.influencers.slice().sort((a,b) => String(b.code).localeCompare(String(a.code), "en", {numeric:true}));
   const counts = Object.fromEntries([...INF_ST, ["cancel"]].map(([v]) => [v, all.filter(x => infStatus(x) === v).length]));
   const list = f === "all" ? all : all.filter(x => infStatus(x) === f);
+  const ig = DB.gifts.filter(isInfGift).sort((a,b) => String(a.no).localeCompare(String(b.no), "en", {numeric:true}));
   let h = head("المشاهير", AR(all.length) + " مشهورة");
-  h += seg("influencers", [["all","الكل"], ...INF_ST.map(([v,l]) => [v, l + " " + AR(counts[v])]), ["cancel", "تكنسلت / رفضت " + AR(counts.cancel)]]);
+  h += seg("influencers", [["all","الكل"], ...INF_ST.map(([v,l]) => [v, l + " " + AR(counts[v])]), ["cancel", "تكنسلت / رفضت " + AR(counts.cancel)], ["gifts", "🎁 قيفت كارد " + AR(ig.length)]]);
+  if(f === "gifts") return h + (ig.map(giftCard).join("") || `<div class="empty">ما فيه قيفت كارد للمشاهير.</div>`);
   h += list.map(x => {
     const st = infStatus(x), i = INF_ST.findIndex(s => s[0] === st);
     const after = afterText();
@@ -1917,7 +1921,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-09f";
+const BUILD = "2026-12-09g";
 let lastVerCheck = 0, newBuild = "";
 function goNewBuild(){ if(newBuild) location.replace(location.pathname + "?v=" + encodeURIComponent(newBuild) + location.hash); }
 async function checkVersion(){
