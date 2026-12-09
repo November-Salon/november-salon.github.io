@@ -1501,7 +1501,8 @@ function vInfluencers(){
           <button class="btn sm soft" onclick="openCoverage('${jsq(x.phone)}')">📍 خارج التغطية</button>
           <a class="btn sm soft" href="${waLink(x.phone, paidText())}" target="_blank">💰 إعلان مدفوع</a>
           <a class="btn sm soft" href="${waLink(x.phone, tt2waText())}" target="_blank">${I.wa} قالت كلموني واتس</a>
-          <a class="btn sm soft" href="${waLink(x.phone, norepText())}" target="_blank">🔁 ما ردت</a>`:""}
+          <a class="btn sm soft" href="${waLink(x.phone, norepText())}" target="_blank">🔁 ما ردت</a>
+          ${locAskBtn(x.phone)}`:""}
         ${infLoc(x.id)?`<button class="btn sm soft" style="flex-basis:100%" onclick="shareInfAddress('${jsq(x.id)}')">📤 أرسلي عنوانها (للمعالجة أو السواق)</button>`:""}
         ${ttUrl?`<a class="btn sm ghost" href="${esc(ttUrl)}" target="_blank">${I.link} تيك توك</a>`:""}
         ${st==="done"||st==="booked"?`<button class="btn sm" onclick="infPosted('${jsq(x.id)}')">${CHECK} نشرت</button>`:""}
@@ -1907,7 +1908,8 @@ function formInf(id){
       <button class="btn soft" style="flex:1" onclick="covInForm()">📍 خارج التغطية</button>
       <button class="btn soft" style="flex:1" onclick="infWaFromForm('${id||""}','paid')">💰 إعلان مدفوع</button>
       <button class="btn soft" style="flex:1" onclick="infWaFromForm('${id||""}','tt2wa')">${I.wa} قالت كلموني واتس</button>
-      <button class="btn soft" style="flex:1" onclick="infWaFromForm('${id||""}','norep')">🔁 ما ردت</button></div><div id="covBox"></div>
+      <button class="btn soft" style="flex:1" onclick="infWaFromForm('${id||""}','norep')">🔁 ما ردت</button>
+      <button class="btn soft" style="flex:1" onclick="infWaFromForm('${id||""}','loc')">📍 اطلبي لوكيشنها</button></div><div id="covBox"></div>
     ${S("f_via","طريقة التواصل",x.via||"تيك توك + واتس",[["تيك توك","تيك توك"],["واتس","واتس"],["تيك توك + واتس","تيك توك + واتس"]])}
     ${svcPick("f_service", x.service||"")}
     <div class="two">${F("f_date","تاريخ الموعد",x.date||"","date")}${S("f_time","وقت الموعد",(infAppt(id)||{}).time||"",[["","—"],...INF_TIMES.map(t => [t, niceTime(t)])])}</div>
@@ -1935,7 +1937,7 @@ function formInf(id){
 function infWaFromForm(id, kind){
   const name = val("f_name"), phone = val("f_phone");
   if(!phone){ toast("اكتبي رقم الواتس أول"); return; }
-  const text = kind === "out" ? ((DB.messages.find(m => m.title === "رسالة التواصل مع المشهورة") || {}).text || "").replace("[الاسم]", firstName(name)) : kind === "paid" ? paidText() : kind === "tt2wa" ? tt2waText() : kind === "norep" ? norepText() : afterText();
+  const text = kind === "out" ? ((DB.messages.find(m => m.title === "رسالة التواصل مع المشهورة") || {}).text || "").replace("[الاسم]", firstName(name)) : kind === "paid" ? paidText() : kind === "tt2wa" ? tt2waText() : kind === "loc" ? locAskText() : kind === "norep" ? norepText() : afterText();
   window.open(waLink(phone, text), "_blank");
   if(name) saveInf(id, true);
 }
@@ -2020,7 +2022,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-09m";
+const BUILD = "2026-12-09n";
 let lastVerCheck = 0, newBuild = "";
 async function hardRefresh(){
   const b = $("#refbtn"); if(b.classList.contains("spin")) return; b.classList.add("spin");
