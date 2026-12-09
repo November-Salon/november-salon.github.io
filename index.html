@@ -1496,7 +1496,9 @@ function vInfluencers(){
         ${x.phone?`<a class="btn sm wa" href="${waLink(x.phone, outreachText(x.id))}" target="_blank">${I.wa} رسالة التعاون</a>
           <a class="btn sm soft" href="${waLink(x.phone, after)}" target="_blank">${I.wa} بعد الموافقة</a>
           <button class="btn sm soft" onclick="openCoverage('${jsq(x.phone)}')">📍 خارج التغطية</button>
-          <a class="btn sm soft" href="${waLink(x.phone, paidText())}" target="_blank">💰 إعلان مدفوع</a>`:""}
+          <a class="btn sm soft" href="${waLink(x.phone, paidText())}" target="_blank">💰 إعلان مدفوع</a>
+          <a class="btn sm soft" href="${waLink(x.phone, tt2waText())}" target="_blank">${I.wa} قالت كلموني واتس</a>
+          <a class="btn sm soft" href="${waLink(x.phone, norepText())}" target="_blank">🔁 ما ردت</a>`:""}
         ${infLoc(x.id)?`<button class="btn sm soft" style="flex-basis:100%" onclick="shareInfAddress('${jsq(x.id)}')">📤 أرسلي عنوانها (للمعالجة أو السواق)</button>`:""}
         ${ttUrl?`<a class="btn sm ghost" href="${esc(ttUrl)}" target="_blank">${I.link} تيك توك</a>`:""}
         ${st==="done"||st==="booked"?`<button class="btn sm" onclick="infPosted('${jsq(x.id)}')">${CHECK} نشرت</button>`:""}
@@ -1527,6 +1529,10 @@ function covInForm(){
 }
 const PAID_DEF = "يعطيك العافية💜، حاليًا اللي نقدمه كتعاون هو خدمتين فقط مساج ومانيكير سبا؛ ونبحث عن تعاون مقابل خدمات.\n\nويشرفنا نرجع نتواصل معك مستقبلًا للإعلان بمقابل مالي، شاكرين لك وقتك وموفقه💜✨";
 const paidText = () => (DB.messages.find(m => m.title === "إعلان مدفوع (مشاهير)") || {}).text || PAID_DEF;
+const NOREP_DEF = "أهلًا ✨\nنتمنى تكونين بخير، معك صالون نوفمبر 💜\n\nتواصلنا معك قبل بخصوص التعاون، وحبينا نتأكد إذا مهتمة، وإذا ناسبك بنتشرف نرتب لك الموعد في الوقت اللي يناسبك.\n\nبانتظارك بكل حب 💜";
+const TT2WA_DEF = "مساء الخير 💜\nمعك صالون نوفمبر، تواصلنا معك على تيك توك وحابين نرتب موعدك.\n\nوش اليوم والوقت اللي يناسبك؟\nمواعيدنا من الساعة ٢ الظهر إلى ١١ الليل، الاثنين إلى السبت.\n\nبإنتظارك بكل حُب✨";
+const norepText = () => (DB.messages.find(m => m.title === "ما ردت (مشاهير)") || {}).text || NOREP_DEF;
+const tt2waText = () => (DB.messages.find(m => m.title === "قالت تواصلوا واتس (من تيك توك)") || {}).text || TT2WA_DEF;
 function afterText(){ return (DB.messages.find(m => m.title === "بعد موافقة المشهورة") || {}).text || ""; }
 const infPhotos = id => { const m = DB.infmedia.find(r => r.id === id); return m && m.photos === "نعم" ? m : null; };
 function toggleInfPhotos(id){
@@ -1896,7 +1902,9 @@ function formInf(id){
     <div class="btns"><button class="btn wa" style="flex:1" onclick="infWaFromForm('${id||""}','out')">${I.wa} رسالة التعاون</button>
       <button class="btn soft" style="flex:1" onclick="infWaFromForm('${id||""}','after')">${I.wa} بعد الموافقة</button>
       <button class="btn soft" style="flex:1" onclick="covInForm()">📍 خارج التغطية</button>
-      <button class="btn soft" style="flex:1" onclick="infWaFromForm('${id||""}','paid')">💰 إعلان مدفوع</button></div><div id="covBox"></div>
+      <button class="btn soft" style="flex:1" onclick="infWaFromForm('${id||""}','paid')">💰 إعلان مدفوع</button>
+      <button class="btn soft" style="flex:1" onclick="infWaFromForm('${id||""}','tt2wa')">${I.wa} قالت كلموني واتس</button>
+      <button class="btn soft" style="flex:1" onclick="infWaFromForm('${id||""}','norep')">🔁 ما ردت</button></div><div id="covBox"></div>
     ${S("f_via","طريقة التواصل",x.via||"تيك توك + واتس",[["تيك توك","تيك توك"],["واتس","واتس"],["تيك توك + واتس","تيك توك + واتس"]])}
     ${svcPick("f_service", x.service||"")}
     <div class="two">${F("f_date","تاريخ الموعد",x.date||"","date")}${S("f_time","وقت الموعد",(infAppt(id)||{}).time||"",[["","—"],...INF_TIMES.map(t => [t, niceTime(t)])])}</div>
@@ -1924,7 +1932,7 @@ function formInf(id){
 function infWaFromForm(id, kind){
   const name = val("f_name"), phone = val("f_phone");
   if(!phone){ toast("اكتبي رقم الواتس أول"); return; }
-  const text = kind === "out" ? ((DB.messages.find(m => m.title === "رسالة التواصل مع المشهورة") || {}).text || "").replace("[الاسم]", firstName(name)) : kind === "paid" ? paidText() : afterText();
+  const text = kind === "out" ? ((DB.messages.find(m => m.title === "رسالة التواصل مع المشهورة") || {}).text || "").replace("[الاسم]", firstName(name)) : kind === "paid" ? paidText() : kind === "tt2wa" ? tt2waText() : kind === "norep" ? norepText() : afterText();
   window.open(waLink(phone, text), "_blank");
   if(name) saveInf(id, true);
 }
@@ -2009,7 +2017,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-09k";
+const BUILD = "2026-12-09l";
 let lastVerCheck = 0, newBuild = "";
 function goNewBuild(){ if(newBuild) location.replace(location.pathname + "?v=" + encodeURIComponent(newBuild) + location.hash); }
 async function checkVersion(){
