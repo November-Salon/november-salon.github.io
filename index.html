@@ -682,6 +682,16 @@ function fillTpl(text, a){
     .replace(/^(•?\s*الخدمة(?: المطلوبة)?:)[ \t]*$/m, "$1 " + (a.service || ""))
     .replace(/^(•?\s*الحي:)[ \t]*$/m, "$1 " + (a.area || ""));
 }
+function calSync(a){
+  if(!a.date) return "";
+  if(!a.eventId) return `<div class="meta">⏳ ينضاف للكالندر بعد المزامنة</div>`;
+  const dd = daysUntil(a.date); if(!GCAL.length || dd < -30 || dd > 95) return a.eventId ? `<div class="meta">✓ في قوقل كالندر</div>` : "";
+  const g = GCAL.find(x => x.id === a.eventId);
+  const want = /^\d{1,2}:\d{2}$/.test(String(a.time||"")) ? ("0" + a.time).slice(-5) : "14:00";
+  if(!g) return `<div class="meta" style="color:#B0542E">⚠️ مو موجود في قوقل كالندر</div>`;
+  if(g.date !== a.date || g.time !== want) return `<div class="meta" style="color:#B0542E">⚠️ الكالندر على ${g.date !== a.date ? shortDate(g.date) + " " : ""}${niceTime(g.time)}، مو متزامن</div>`;
+  return `<div class="meta">✓ في قوقل كالندر</div>`;
+}
 function apptCard(a){
   const c = DB.clients.find(x => x.id === a.clientId);
   const phone = a.phone || (c && c.phone);
@@ -694,7 +704,7 @@ function apptCard(a){
         <div class="meta">${esc(a.service||"")}${a.area?" · "+esc(a.area):""}</div>
         ${a.notes?`<div class="meta">📝 ${esc(a.notes)}</div>`:""}
         ${a.infId && infLoc(a.infId)?`<div class="meta"><a href="#" onclick="event.stopPropagation();event.preventDefault();shareInfAddress('${jsq(a.infId)}')">📤 أرسلي عنوانها</a></div>`:""}
-        ${a.eventId?`<div class="meta">✓ في قوقل كالندر</div>`:""}
+        ${calSync(a)}
       </div>
       ${phone?`<a class="iconbtn" href="${waLink(phone,"")}" target="_blank" aria-label="واتساب" style="color:#5E8C6A">${I.wa}</a>`:""}
     </div>
@@ -1999,7 +2009,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-09j";
+const BUILD = "2026-12-09k";
 let lastVerCheck = 0, newBuild = "";
 function goNewBuild(){ if(newBuild) location.replace(location.pathname + "?v=" + encodeURIComponent(newBuild) + location.hash); }
 async function checkVersion(){

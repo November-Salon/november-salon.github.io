@@ -152,13 +152,37 @@ function handle_(req) {
 }
 
 /* ---------------- تبويبات التطبيق (المخفية) ---------------- */
+let LAST_OLD_ = null; // الصف القديم للموعد قبل التعديل
 function keepEvent_(sh, item) {
-  if (!item || item.eventId || !EVENT_COLS[sh.getName()]) return item;
+  LAST_OLD_ = null;
+  if (!item || !EVENT_COLS[sh.getName()]) return item;
   const rows = readAll_(sh);
   for (let i = 0; i < rows.length; i++) {
-    if (String(rows[i].id) === String(item.id) && rows[i].eventId) { item.eventId = rows[i].eventId; break; }
+    if (String(rows[i].id) === String(item.id)) {
+      LAST_OLD_ = rows[i];
+      if (!item.eventId && rows[i].eventId) item.eventId = rows[i].eventId;
+      break;
+    }
   }
   return item;
+}
+const EV_FIELDS_ = ['date', 'time', 'duration', 'service', 'client', 'area', 'phone', 'notes', 'name', 'note'];
+function evSame_(a, b) { return !!(a && b) && EV_FIELDS_.every(function (k) { return String(a[k] == null ? '' : a[k]) === String(b[k] == null ? '' : b[k]); }); }
+function tomb_(id) { try { PropertiesService.getScriptProperties().setProperty('tomb_' + id, '1'); } catch (e) {} }
+function liveEvent_(cal, id) {
+  if (!id) return null;
+  try { if (PropertiesService.getScriptProperties().getProperty('tomb_' + id)) return null; } catch (e) {}
+  try { return cal.getEventById(id); } catch (e) { return null; }
+}
+/* يدوّر موعد العميلة بنفس اليوم (لو ضاع رقم الحدث) ويحذف أي نسخة مكررة */
+function apptEventsOn_(cal, ymd, client) {
+  if (!ymd) return [];
+  const d0 = at_(ymd, '00:00'), d1 = new Date(d0.getTime() + 86400000);
+  try {
+    return cal.getEvents(d0, d1).filter(function (e) {
+      const t = e.getTitle(); return t.indexOf('💜 ') === 0 && t.slice(-(' - ' + client).length) === ' - ' + client;
+    });
+  } catch (e) { return []; }
 }
 
 function sheet_(ss, name) {
@@ -459,11 +483,14 @@ function calendarEvents_() {
 
 function withEvent_(col, item) {
   if (!EVENT_COLS[col] || !item || !item.date) return item;
+  const old = LAST_OLD_;
+  if (old && old.eventId && String(old.eventId) === String(item.eventId) && evSame_(old, item)) return item; // ما تغير شي يخص الكالندر
   try {
     const cal = CalendarApp.getDefaultCalendar();
-    let ev = null;
-    if (item.eventId) { try { ev = cal.getEventById(item.eventId); } catch (e) { ev = null; } }
-        if (col === 'appointments') {
+    let ev = liveEvent_(cal, item.eventId);
+    if (col === 'appointments') {
+      const client = String(item.client || '');
+      if (!ev) { const found = apptEventsOn_(cal, item.date, client).concat(old && old.date !== item.date ? apptEventsOn_(cal, old.date, client) : []); ev = found[0] || null; }
       const start = at_(item.date, /^\d{1,2}:\d{2}$/.test(String(item.time)) ? ('0' + item.time).slice(-5) : '14:00');
       const end = new Date(start.getTime() + (Number(item.duration) || 90) * 60000);
       const title = '💜 ' + (item.service || 'موعد') + ' - ' + (item.client || '');
@@ -471,6 +498,8 @@ function withEvent_(col, item) {
       if (ev) { ev.setTitle(title); ev.setTime(start, end); ev.setDescription(desc); ev.setLocation(item.area || ''); }
       else { ev = cal.createEvent(title, start, end, { description: desc, location: item.area || '' }); }
       apptReminders_(ev, start, item.date);
+      const keep = ev.getId();
+      apptEventsOn_(cal, item.date, client).forEach(function (e) { if (e.getId() !== keep) { tomb_(e.getId()); try { e.deleteEvent(); } catch (x) {} } });
     } else {
       const day = at_(item.date);
       const title = '🗓 ' + (item.name || 'مناسبة');
@@ -485,6 +514,7 @@ function withEvent_(col, item) {
 }
 
 function deleteEvent_(id) {
+  tomb_(id);
   try { const ev = CalendarApp.getDefaultCalendar().getEventById(id); if (ev) ev.deleteEvent(); } catch (e) {}
 }
 
