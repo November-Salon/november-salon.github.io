@@ -1768,11 +1768,39 @@ function formAppt(id, clientId, preset){
     ${T("c_health","صحتها وحساسية", (c0 && c0.health) || "", "مثلًا: حامل، حساسية من زيت")}
     <div class="meta">العنوان والصورة والصحة تنحفظ بملفها، وتطلع لك بكل مواعيدها الجاية.</div>
     ${T("a_notes","ملاحظات الموعد", a.notes||"", "مثلًا: بيرثداي، تحب ضغط خفيف")}
+    ${id && svcParts(a.service).parts.length > 1 ? `<button class="btn soft block" style="margin-top:18px" onclick="splitAppt('${jsq(id)}')">✂️ خدمة تتأجل لموعد ثاني</button>
+      <div class="meta">تشيلها من هالموعد وتنحفظ لها موعد ثاني «بانتظار تحديد الموعد»، عشان لما تقفلين الطلب ما تروح.</div>` : ""}
     ${id ? `<div class="btns" style="margin-top:18px"><button class="btn soft" onclick="postponeAppt('${jsq(id)}')">⏸ ${a.cKind==="postponed"?"غيّري وقت المتابعة":"مؤجلة"}</button>
       ${a.cancelled && a.cKind !== "postponed" ? "" : `<button class="btn soft" onclick="cancelAppt('${jsq(id)}')">🚫 ملغية</button>`}</div>
       <div class="meta">تنشال من التقويم والتذكيرات، وتنحفظ بياناتها في العميلات تحت «⏸ مؤجلة / ملغية».</div>` : ""}
     ${a.cancelled ? `<div class="banner" style="margin-top:14px">${a.cKind==="postponed" ? "⏸ مؤجلة" + (a.followUp ? "، تابعيها " + shortDate(a.followUp) : "") : "🚫 ملغية"}${a.cDate ? " (كان " + shortDate(a.cDate) + (a.cTime ? " " + niceTime(a.cTime) : "") + ")" : ""}. حطي يوم ووقت جديد واحفظي يرجع موعد عادي.</div>` : ""}
     ${actions(`saveAppt('${id||""}')`, id?`remove('appointments','${id}');closeSheet()`:"")}`);
+}
+function svcParts(svc){
+  svc = String(svc||""); const m = svc.match(/^(مشهورة:\s*)/); const pre = m ? m[1] : "";
+  return {pre, parts: svc.slice(pre.length).split(/\s*\+\s*|\s*،\s*/).map(x => x.trim()).filter(Boolean)};
+}
+function splitAppt(id){
+  const a = DB.appointments.find(x => x.id === id); if(!a) return;
+  const {parts} = svcParts(a.service);
+  openSheet(`<h2>✂️ وش الخدمة اللي تأجلت؟</h2>
+    <div class="meta">${esc(a.client||"")}: اختاري اللي ما بتسوينها اليوم.</div>
+    <div class="card" style="margin-top:10px">${parts.map((p,i) => `<label class="check" style="cursor:pointer"><input type="checkbox" class="sp_x" value="${i}" style="width:22px;height:22px;accent-color:#8B7566"><span class="txt">${esc(p)}</span></label>`).join("")}</div>
+    ${actions(`saveSplit('${jsq(id)}')`)}`);
+}
+function saveSplit(id){
+  const a = DB.appointments.find(x => x.id === id); if(!a) return;
+  const {pre, parts} = svcParts(a.service);
+  const pick = [...document.querySelectorAll(".sp_x:checked")].map(e => Number(e.value));
+  if(!pick.length) return toast("اختاري الخدمة اللي تأجلت");
+  if(pick.length === parts.length) return toast("هذي كل الخدمات، استخدمي «⏸ مؤجلة» بدالها");
+  const keep = parts.filter((p,i) => !pick.includes(i)), moved = parts.filter((p,i) => pick.includes(i));
+  const from = a.date ? "تأجلت من موعد " + shortDate(a.date) : "";
+  upsert("appointments", {...a, service: pre + keep.join(" + ")});
+  upsert("appointments", {id: uid(), client: a.client, clientId: a.clientId || "", date: "", time: "", service: pre + moved.join(" + "),
+    duration: "60", phone: a.phone || "", area: a.area || "", notes: [a.notes, from].filter(Boolean).join(" · "), done: "false",
+    s_booked: today(), s_confirmed: a.s_confirmed || "", s_location: a.s_location || "", infId: a.infId || "", eventId: ""});
+  closeSheet(); toast("✓ " + moved.join(" + ") + " صارت موعد ثاني بانتظار تحديد الموعد");
 }
 function offAppt(id, extra){
   const a = DB.appointments.find(x => x.id === id); if(!a) return;
@@ -2062,7 +2090,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-10b";
+const BUILD = "2026-12-10c";
 let lastVerCheck = 0, newBuild = "";
 async function hardRefresh(){
   const b = $("#refbtn"); if(b.classList.contains("spin")) return; b.classList.add("spin");
