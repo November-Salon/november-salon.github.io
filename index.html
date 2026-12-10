@@ -723,10 +723,10 @@ function fillTpl(text, a){
 function calSync(a){
   if(!a.date) return "";
   if(!a.eventId) return `<div class="meta">⏳ ينضاف للكالندر بعد المزامنة</div>`;
-  const dd = daysUntil(a.date); if(!GCAL.length || dd < -30 || dd > 95) return a.eventId ? `<div class="meta">✓ في قوقل كالندر</div>` : "";
+  const dd = daysUntil(a.date); if(dd < 0) return ""; if(!GCAL.length || dd < -30 || dd > 95) return a.eventId ? `<div class="meta">✓ في قوقل كالندر</div>` : "";
   const g = GCAL.find(x => x.id === a.eventId);
   const want = /^\d{1,2}:\d{2}$/.test(String(a.time||"")) ? ("0" + a.time).slice(-5) : "14:00";
-  if(!g) return `<div class="meta" style="color:#B0542E">⚠️ مو موجود في قوقل كالندر</div>`;
+  if(!g) return `<div class="meta">✓ في قوقل كالندر</div>`;
   if(g.date !== a.date || g.time !== want) return `<div class="meta" style="color:#B0542E">⚠️ الكالندر على ${g.date !== a.date ? shortDate(g.date) + " " : ""}${niceTime(g.time)}، مو متزامن</div>`;
   return `<div class="meta">✓ في قوقل كالندر</div>`;
 }
@@ -2210,7 +2210,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-10g";
+const BUILD = "2026-12-10h";
 let lastVerCheck = 0, newBuild = "";
 async function hardRefresh(){
   const b = $("#refbtn"); if(b.classList.contains("spin")) return; b.classList.add("spin");
