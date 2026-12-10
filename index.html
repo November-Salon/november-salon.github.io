@@ -127,6 +127,17 @@ nav.tabs button.on::after{content:"";width:18px;height:2px;background:var(--gold
 .sheetx{display:block;margin-inline-start:auto;margin-inline-end:0;background:#fff;border:1px solid var(--line);color:var(--ink,#261732);border-radius:999px;padding:8px 16px;font:inherit;font-size:15px;cursor:pointer}
 .sheet h2{font-size:24px;margin-bottom:10px}
 .inner{max-width:560px;margin:0 auto}
+.fsec{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:10px 0}
+.fsh{font-weight:700;font-size:17px;color:var(--violet);margin-bottom:4px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+details.fsec>summary{list-style:none;cursor:pointer;margin:0;min-height:40px}details.fsec>summary::-webkit-details-marker{display:none}
+details.fsec[open]>summary{margin-bottom:6px}details.fsec.opt{background:var(--cream)}
+.lrow{display:flex;align-items:center;gap:12px;padding:12px 2px;border-bottom:1px solid var(--line);cursor:pointer}
+.lrow:last-child{border-bottom:0}.lrow .tm{min-width:58px;font-weight:700;color:var(--violet);font-size:15px}
+.lrow .nm{font-weight:700;font-size:17px;color:var(--violet)}.lrow .grow{flex:1;min-width:0}
+.lrow .sb{font-size:14px;color:var(--taupe);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dayh{display:flex;justify-content:space-between;align-items:baseline;margin:18px 2px 6px}.dayh b{font-size:18px;color:var(--violet)}
+.box2{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:10px 0}
+.box2 h3{margin:0 0 6px;font-size:17px;color:var(--violet)}
 label.f{display:block;margin:10px 0 4px;font-size:14px;color:var(--taupe);font-weight:500}
 .inp{width:100%;min-height:50px;border:1px solid var(--line);border-radius:14px;background:#fff;padding:10px 14px;font-size:16px}
 textarea.inp{min-height:110px;resize:vertical;line-height:1.7}
@@ -531,11 +542,9 @@ function vToday(){
     `<button class="iconbtn" onclick="formSettings()" aria-label="الإعدادات">${I.gear}</button>`);
   if(d.getDay() === 0) h += `<div class="banner">اليوم الأحد، إجازة 🤍</div>`;
   if(apiUrl() && isStandalone() && pushOK() && !pushOn() && store.get("nov_push_srv", false) && !store.get("nov_push_hide", false)) h += `<div class="card beige clickable" onclick="enablePush()"><div class="row between"><b>🔔 فعّلي الإشعارات على هالجوال</b><button class="btn sm ghost" onclick="event.stopPropagation();store.set('nov_push_hide',true);render()">✕</button></div><div class="meta">توصلك المهام والمواعيد والناقص حتى والتطبيق مقفل</div></div>`;
-  h += `<div class="stat"><div class="card beige clickable" onclick="listAppts('today')"><div class="num">${AR(todays.length)}</div><div class="lbl">مواعيد اليوم ‹</div></div>
-        <div class="card beige clickable" onclick="listAppts('week')"><div class="num">${AR(week.length)}</div><div class="lbl">مواعيد هذا الأسبوع ‹</div></div></div>`;
   soon.forEach(o => { const n = daysUntil(o.date); h += `<div class="banner">🗓 ${esc(o.name)} ${n===0?"اليوم":"بعد "+AR(n)+" يوم"}. ${esc(o.note||"")}</div>`; });
   const genOpen = DB.tasks.filter(x => isGen(x) && !isDone(x.done)).length;
-  h += seg("today", [["cal","التقويم والمواعيد"],["tasks","مهام اليوم"],["general","مهام عامة" + (genOpen ? " " + AR(genOpen) : "")]]);
+  h += seg("today", [["cal","المواعيد"],["tasks","مهام اليوم"],["general","مهام عامة" + (genOpen ? " " + AR(genOpen) : "")]]);
   if(sub.today === "tasks"){
     const list = DB.tasks.filter(x => !isGen(x)).sort(byOrder); const done = list.filter(x => isDone(x.done)).length;
     h += `<div class="card">${progress(done, list.length)}${list.map(x => checkRow("tasks", x)).join("") || `<div class="empty">ما فيه مهام اليوم. اضغطي + وأضيفي.</div>`}</div>`;
@@ -552,43 +561,68 @@ function vToday(){
     }
     return h;
   }
+  h += homeWeek(appts, t);
+  if(!showMonth) return h + attention(appts, t);
   h += calendarGrid();
   const dayAppts = appts.filter(a => a.date === selDay);
   const dayG = GCAL.filter(g => g.date === selDay && !DB.appointments.some(a => a.eventId === g.id));
   h += `<div class="section-title"><h2>${selDay===t?"اليوم":niceDate(selDay)}</h2><span class="meta">${AR(dayAppts.length)} موعد</span></div>`;
-  h += dayAppts.map(apptCard).join("");
+  h += dayAppts.length ? `<div class="box2" style="padding:2px 14px">${dayAppts.map(apptRow).join("")}</div>` : "";
   h += dayG.map(gcalCard).join("");
   if(!dayAppts.length && !dayG.length) h += `<div class="empty" style="padding:14px">ما فيه مواعيد بهاليوم.</div>`;
   h += `<button class="btn soft block" onclick="formAppt(null,null,{date:selDay})">+ موعد في ${selDay===t?"اليوم":shortDate(selDay)}</button>`;
+  return h + attention(appts, t);
+}
+function attention(appts, t){
+  let h = "";
   // مواعيد بانتظار تحديد اليوم والوقت
   const pend = DB.appointments.filter(a => !a.date && !a.cancelled);
   if(pend.length){
-    h += `<div class="section-title"><h2>⏳ بانتظار تحديد الموعد</h2><span class="meta">${AR(pend.length)}</span></div>`;
-    h += pend.map(a => `<div class="card clickable" style="padding:10px 14px" onclick="formAppt('${jsq(a.id)}')">
+    h += `<div class="section-title"><h2>بانتظار تحديد الموعد</h2><span class="meta">${AR(pend.length)}</span></div>`;
+    h += pend.map(a => `<div class="card clickable" style="padding:10px 14px" onclick="showAppt('${jsq(a.id)}')">
       <div class="row between"><div><b>${esc(a.client)}</b> <span class="meta">${esc(a.service||"")}</span></div><span class="tag warn">حددي الوقت</span></div>
       ${a.notes?`<div class="meta">${esc(a.notes)}</div>`:""}</div>`).join("");
   }
   // مؤجلة حان وقت متابعتها
   const dueP = DB.appointments.filter(a => a.cancelled && !a.date && a.cKind === "postponed" && a.followUp && a.followUp <= t);
   if(dueP.length){
-    h += `<div class="section-title"><h2>⏸ مؤجلة، تابعيها</h2><span class="meta">${AR(dueP.length)}</span></div>`;
+    h += `<div class="section-title"><h2>مؤجلة، تابعيها</h2><span class="meta">${AR(dueP.length)}</span></div>`;
     h += dueP.map(a => `<div class="card clickable" style="padding:10px 14px" onclick="sub.clients='cancel';sub.off='postponed';store.set('nov_sub2',sub);tab='clients';store.set('nov_tab',tab);drawTabs();render();window.scrollTo(0,0)">
       <div class="row between"><div><b>${esc(a.client)}</b> <span class="meta">${esc(a.service||"")}</span></div><span class="tag warn">${a.followUp === t ? "اليوم" : "من " + shortDate(a.followUp)}</span></div>
       ${a.cNote?`<div class="meta">📝 ${esc(a.cNote)}</div>`:""}</div>`).join("");
   }
   // تذكير بالمتابعة
-  const follow = appts.filter(a => a.date !== selDay && ((a.date >= t && (!a.s_confirmed || !a.s_location)) || (a.date < t && a.date >= addDays(t,-14) && (!a.s_closed || !a.s_review))));
+  const [cw0, cw1] = weekRange(); const follow = appts.filter(a => !(a.date >= cw0 && a.date <= cw1) && ((a.date >= t && (!a.s_confirmed || !a.s_location)) || (a.date < t && a.date >= addDays(t,-14) && (!a.s_closed || !a.s_review))));
   if(follow.length){
-    h += `<div class="section-title"><h2>لا تنسين 💜</h2><span class="meta">مواعيد ناقصها خطوة</span></div>`;
+    h += `<div class="section-title"><h2>لا تنسين</h2><span class="meta">مواعيد ناقصها خطوة</span></div>`;
     h += follow.map(a => {
       const miss = a.date < t ? [!a.s_closed && "قفل الطلب في Fresha", !a.s_review && "رسالة التقييم"].filter(Boolean).join(" و") : [!a.s_confirmed && "التأكيد", !a.s_location && "اللوكيشن"].filter(Boolean).join(" و");
-      return `<div class="card clickable" style="padding:10px 14px" onclick="selDay='${jsq(a.date)}';calMonth='${jsq(a.date.slice(0,7))}';render()">
+      return `<div class="card clickable" style="padding:10px 14px" onclick="showAppt('${jsq(a.id)}')">
         <div class="row between"><div><b>${esc(a.client)}</b> <span class="meta">${shortDate(a.date)}</span></div><span class="tag warn">ناقص ${miss}</span></div></div>`;
     }).join("");
   }
   const gSoon = DB.gifts.filter(g => giftState(g) === "soon");
   if(gSoon.length) h += `<div class="card clickable beige" onclick="tab='clients';store.set('nov_tab',tab);sub.clients='gifts';sub.gifts='soon';store.set('nov_sub2',sub);drawTabs();render();window.scrollTo(0,0)">
-    <div class="row between"><b>🎁 قيفت كارد قربت تنتهي</b><span class="tag gold">${AR(gSoon.length)}</span></div><div class="meta">صلاحيتها أقل من أسبوعين، ذكّري صاحباتها</div></div>`;
+    <div class="row between"><b>قيفت كارد قربت تنتهي</b><span class="tag gold">${AR(gSoon.length)}</span></div><div class="meta">صلاحيتها أقل من أسبوعين، ذكّري صاحباتها</div></div>`;
+  return h;
+}
+let showMonth = false, weekOff = 0;
+function homeWeek(appts, t){
+  const [ws0] = weekRange(); const ws = addDays(ws0, weekOff * 7), we = addDays(ws, 6);
+  const wk = appts.filter(a => a.date >= ws && a.date <= we);
+  let h = `<div class="row between" style="margin:14px 0 2px;align-items:center">
+    <button class="btn sm ghost" onclick="weekOff--;render()" aria-label="الأسبوع اللي قبل">›</button>
+    <div style="text-align:center"><b style="font-size:19px;color:var(--violet)">${weekOff===0?"هذا الأسبوع":weekOff===1?"الأسبوع الجاي":weekOff===-1?"الأسبوع اللي فات":shortDate(ws)+" - "+shortDate(we)}</b><div class="meta">${AR(wk.length)} ${wk.length===1?"موعد":"مواعيد"}</div></div>
+    <button class="btn sm ghost" onclick="weekOff++;render()" aria-label="الأسبوع الجاي">‹</button></div>`;
+  for(let i = 0; i < 7; i++){
+    const d = addDays(ws, i), list = wk.filter(a => a.date === d), dt = parseD(d);
+    if(!list.length && d !== t) continue;
+    h += `<div class="dayh"><b>${DAYS[dt.getDay()]} ${AR(dt.getDate())} ${MONTHS[dt.getMonth()]}</b>${d===t?`<span class="tag gold">اليوم</span>`:""}</div>`;
+    h += list.length ? `<div class="box2" style="padding:2px 14px;margin-top:0">${list.map(apptRow).join("")}</div>` : `<div class="meta" style="padding:0 4px 4px">ما فيه مواعيد اليوم.</div>`;
+  }
+  if(!wk.length && weekOff !== 0) h += `<div class="empty">ما فيه مواعيد بهالأسبوع.</div>`;
+  h += `<div class="btns" style="margin-top:14px"><button class="btn soft" onclick="formAppt(null,null,{date:today()})">+ موعد جديد</button>
+    <button class="btn ghost" onclick="showMonth=!showMonth;render()">${showMonth?"اخفي التقويم الشهري":"التقويم الشهري"}</button></div>`;
   return h;
 }
 function addMonths(s, n){ const d = parseD(s); if(!d) return ""; const day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + n); d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth()+1, 0).getDate())); return ymd(d); }
@@ -634,6 +668,7 @@ function toggleStep(id, k){
   n.done = stepsDone(n) === STEPS.length ? "true" : "false";
   upsert("appointments", n, [k]); if(navigator.vibrate) navigator.vibrate(10);
   if(n.done === "true" && a.done !== "true") autoGift(n);
+  if($("#apptView")) showAppt(id);
 }
 /* لما يكتمل موعد: إذا رقمها عليه قيفت كارد صالحة وخدماتها من خدمات البطاقة، تنحسب تلقائيًا */
 const svcKinds = t => { t = String(t||""); return {m: /مساج|ريلاكس|استرخاء|سويدي|ديب|أنسجة|الأنسجة/.test(t), n: /مانيكير|باديكير|أظافر|طلاء|فرنش/.test(t)}; };
@@ -714,6 +749,77 @@ function listAppts(kind){
     ${body || `<div class="empty">ما فيه مواعيد ${kind==="today"?"اليوم":"هالأسبوع"}.</div>`}
     <button class="btn ghost block" style="margin-top:16px" onclick="closeSheet()">✕ رجوع</button>`);
 }
+let MSGX = null;
+function openMsgs(phone, ctx, items, title){
+  MSGX = {phone, ctx, items, title};
+  openSheet(`<h2>${esc(title || "رسائلها")}</h2><div class="meta">اضغطي الرسالة، تشوفينها وتعدلين عليها، وبعدين ترسلينها بالواتس.</div>
+    <div class="box2" style="padding:2px 14px">${items.map((m,i) => `<div class="lrow" onclick="msgPrev(${i})"><div class="grow"><div style="font-weight:600">${esc(m.t)}</div></div><span class="meta">‹</span></div>`).join("") || `<div class="empty">ما فيه رسائل.</div>`}</div>`);
+}
+function msgPrev(i){
+  const {phone, ctx, items} = MSGX, m = items[i]; const txt = m.raw ? m.x : fillTpl(m.x, ctx);
+  openSheet(`<h2>${esc(m.t)}</h2>
+    <textarea class="inp" id="mp_t" style="min-height:230px" oninput="$('#mp_go').href=waLink(MSGX.phone,this.value)">${esc(txt)}</textarea>
+    <div class="btns" style="margin-top:8px"><a class="btn wa" id="mp_go" style="flex:2" target="_blank" rel="noopener" href="${waLink(phone, txt)}">${I.wa} أرسليها بالواتس</a>
+    <button class="btn soft" onclick="copy(val('mp_t')).then(()=>toast('انسخت ✓'))">نسخ</button></div>
+    <button class="btn ghost block" style="margin-top:10px" onclick="openMsgs(MSGX.phone, MSGX.ctx, MSGX.items, MSGX.title)">‹ رجوع للرسائل</button>`);
+}
+const clientMsgs = () => DB.messages.filter(m => (m.cat||"wa") !== "inf" && (m.cat||"wa") !== "gift").sort(byOrder).map(m => ({t: m.title, x: m.text}));
+function apptMsgs(id){
+  const a = DB.appointments.find(x => x.id === id); if(!a) return; const c = DB.clients.find(x => x.id === a.clientId);
+  const ph = a.phone || (c && c.phone); if(!ph) return toast("ما فيه رقم لها");
+  openMsgs(ph, {...a, area: a.area || (c && c.area) || ""}, clientMsgs(), "رسائل " + firstName(a.client||""));
+}
+function cliMsgs(id){
+  const c = DB.clients.find(x => x.id === id); if(!c || !c.phone) return toast("ما فيه رقم لها");
+  const appts = DB.appointments.filter(a => a.clientId === id).sort((a,b) => String(b.date||"9").localeCompare(String(a.date||"9")));
+  const up = appts.find(a => !a.date || a.date >= today()) || appts[0] || {};
+  openMsgs(c.phone, {...up, client: c.name, area: up.area || c.area}, clientMsgs(), "رسائل " + firstName(c.name));
+}
+function apptHasAddr(a){ const c = DB.clients.find(x => x.id === a.clientId); return !!(a.area || (c && (c.area || c.location))) || !!(a.infId && infLoc(a.infId)); }
+function nextShort(a){ const nx = STEPS.find(([k]) => !a[k]); return nx ? nx[1].replace("أرسلنا ","").replace("استلمنا ","").replace("تم الحجز في Fresha","الحجز").replace("قفلنا الطلب في Fresha","قفل الطلب") : ""; }
+function apptRow(a){
+  const done = stepsDone(a) === STEPS.length;
+  return `<div class="lrow" onclick="showAppt('${jsq(a.id)}')"><div class="tm">${a.time ? esc(niceTime(a.time)) : "--"}</div>
+    <div class="grow"><div class="nm">${esc(a.client||"عميلة")}</div><div class="sb">${esc(svcFull(String(a.service||"").replace(/^مشهورة:\s*/,"")))}</div></div>
+    ${done ? `<span class="tag ok">خلصت</span>` : `<span class="tag">${esc(nextShort(a))}</span>`}</div>`;
+}
+function showAppt(id){
+  const a = DB.appointments.find(x => x.id === id); if(!a) return closeSheet();
+  const c = DB.clients.find(x => x.id === a.clientId); const phone = a.phone || (c && c.phone); const done = stepsDone(a);
+  openSheet(`<div id="apptView"><h2>${esc(a.client||"عميلة")}</h2>
+    <div class="meta" style="font-size:16px">${a.date ? niceDate(a.date) : "بدون موعد بعد"}${a.time ? " · " + niceTime(a.time) : ""}</div>
+    <div class="meta">${esc(svcFull(a.service||""))}${a.area ? " · " + esc(a.area) : ""}</div>
+    ${a.notes ? `<div class="meta">${esc(a.notes)}</div>` : ""}
+    ${calSync(a)}
+    ${apptHasAddr(a) ? "" : `<div class="banner" style="margin-top:8px">العنوان ناقص</div>`}
+    <div class="progress" style="margin-top:12px"><i style="width:${done/STEPS.length*100}%"></i></div>
+    ${nextStepBox(a, phone)}
+    <div class="btns" style="margin-top:10px">${phone ? `<button class="btn soft" style="flex:2" onclick="apptMsgs('${jsq(a.id)}')">رسائلها</button><a class="btn ghost" href="${waLink(phone,"")}" target="_blank">${I.wa} محادثتها</a>` : ""}</div>
+    <details class="fsec opt"><summary class="fsh">كل الخطوات <span class="tag">${AR(done)} من ${AR(STEPS.length)}</span></summary>${stepsHtml(a, phone)}</details>
+    <div class="btns" style="margin-top:14px"><button class="btn ghost" onclick="formAppt('${jsq(a.id)}')">${I.edit} تعديل</button>
+    <button class="btn ghost" onclick="apptMore('${jsq(a.id)}')">المزيد ⋯</button>
+    ${c ? `<button class="btn ghost" onclick="showClient('${jsq(c.id)}')">ملفها</button>` : ""}</div></div>`);
+}
+function apptMore(id){
+  const a = DB.appointments.find(x => x.id === id); if(!a) return;
+  const many = svcParts(a.service).parts.length > 1;
+  openSheet(`<h2>${esc(a.client||"")}</h2><div class="box2" style="padding:2px 14px">
+    <div class="lrow" onclick="postponeAppt('${jsq(id)}')"><div class="grow"><b>مؤجلة</b><div class="sb">تنشال من التقويم ونذكرك تتابعينها</div></div></div>
+    <div class="lrow" onclick="cancelAppt('${jsq(id)}')"><div class="grow"><b>ملغية</b><div class="sb">تنشال من التقويم وتنحفظ بياناتها</div></div></div>
+    ${many ? `<div class="lrow" onclick="splitAppt('${jsq(id)}')"><div class="grow"><b>خدمة تتأجل لموعد ثاني</b><div class="sb">مثل حنين: الأظافر اليوم والمساج بعدين</div></div></div>` : ""}
+    ${a.clientId ? `<div class="lrow" onclick="shareAddress('${jsq(a.clientId)}')"><div class="grow"><b>أرسلي عنوانها</b><div class="sb">للمعالجة أو السواق</div></div></div>` : ""}
+    <div class="lrow" onclick="if(confirm('تحذفين الموعد نهائيًا؟')){remove('appointments','${jsq(id)}');closeSheet()}"><div class="grow"><b style="color:var(--warn)">حذف الموعد</b></div></div>
+    </div><button class="btn ghost block" onclick="showAppt('${jsq(id)}')">‹ رجوع للموعد</button>`);
+}
+function stepsHtml(a, phone){
+  return STEPS.map(([k, label, tpl]) => {
+      const m = tpl && DB.messages.find(x => x.title === tpl);
+      return `<div class="check ${a[k]?"done":""}" onclick="toggleStep('${jsq(a.id)}','${k}')"><span class="box">${CHECK}</span>
+        <span class="txt">${label}${a[k]?` <span class="meta" style="text-decoration:none;display:inline-block">· ${shortDate(a[k])}</span>`:""}</span>
+        ${m && phone && !a[k] ? `<a class="btn sm wa" style="min-height:40px;padding:0 12px" onclick="event.stopPropagation()" href="${waLink(phone, fillTpl(m.text, a))}" target="_blank">${I.wa} أرسلي</a>` : ""}
+      </div>`;
+    }).join("");
+}
 function apptCard(a){
   const c = DB.clients.find(x => x.id === a.clientId);
   const phone = a.phone || (c && c.phone);
@@ -771,7 +877,6 @@ function vClients(){
   list = list.filter(c => !giftNames.has(String(c.name).trim()));
   let h = head("العميلات", AR(list.length) + " عميلة");
   h += seg("clients", cliSegs());
-  h += `<button class="btn soft block" style="margin-bottom:10px" onclick="formAppt(null,null,{date:''})">📅 + موعد جديد</button>`;
   h += `<input id="q" class="inp search" placeholder="ابحثي بالاسم أو الرقم أو الحي" value="${esc(clientQuery)}" oninput="clientQuery=this.value;drawClientList()">`;
   h += `<div id="clist">${clientList(list, m)}</div>`;
   return h;
@@ -784,7 +889,7 @@ function drawClientList(){
 }
 const cancelledAppts = () => DB.appointments.filter(a => a.cancelled && !a.date);
 const isPost = a => a.cKind === "postponed";
-function cliSegs(){ const n = cancelledAppts().length; return [["list","📅 مواعيد عامة"],["gifts","🎁 قيفت كارد"],["cancel","⏸ مؤجلة / ملغية" + (n ? " " + AR(n) : "")]]; }
+function cliSegs(){ const n = cancelledAppts().length; return [["list","العميلات"],["gifts","قيفت كارد"],["cancel","مؤجلة / ملغية" + (n ? " " + AR(n) : "")]]; }
 function vCancelled(){
   const all = cancelledAppts(), post = all.filter(isPost), canc = all.filter(a => !isPost(a));
   const f = sub.off === "cancelled" ? "cancelled" : "postponed"; const t = today();
@@ -822,50 +927,38 @@ function openGiftPerson(name){
 }
 function clientList(list, m){
   if(!list.length) return `<div class="empty">${DB.clients.length ? "ما لقيت أحد بهالاسم." : "ما فيه عميلات للحين.<br>اضغطي + وأضيفي أول عميلة."}</div>`;
-  return list.map(c => {
+  return `<div class="box2" style="padding:2px 14px">${list.map(c => {
     const bd = c.birthday && Number(String(c.birthday).split("-")[1]) === m;
-    const visits = DB.appointments.filter(a => a.clientId === c.id).length;
-    return `<div class="card clickable" onclick="showClient('${jsq(c.id)}')"><div class="row between"><div class="grow"><h3>${esc(c.name)}</h3>
-      <div class="meta">${esc(c.area||"")}${c.phone?" · <bdi>"+esc(c.phone)+"</bdi>":""}${visits?" · "+AR(visits)+" زيارة":""}</div></div>
-      ${bd?`<span class="tag gold">🎂 ميلادها هالشهر</span>`:""}${c.feedback?`<span class="tag warn">ملاحظة</span>`:""}</div>
-      ${c.notes?`<p class="meta">${esc(c.notes)}</p>`:""}</div>`;
-  }).join("");
+    const nx = DB.appointments.filter(a => a.clientId === c.id && a.date >= today()).sort((a,b) => (a.date+(a.time||"")).localeCompare(b.date+(b.time||"")))[0];
+    return `<div class="lrow" onclick="showClient('${jsq(c.id)}')"><div class="grow"><div class="nm">${esc(c.name)}</div>
+      <div class="sb">${nx ? "موعدها " + shortDate(nx.date) : esc(c.area||"")}</div></div>${bd?`<span class="tag gold">ميلادها هالشهر</span>`:""}<span class="meta">‹</span></div>`;
+  }).join("")}</div>`;
 }
 function showClient(id){
   const c = DB.clients.find(x => x.id === id); if(!c) return;
   const appts = DB.appointments.filter(a => a.clientId === id).sort((a,b) => String(b.date||"9").localeCompare(String(a.date||"9")));
   const msgs = DB.messages.slice().sort(byOrder);
   const cGifts = DB.gifts.filter(g => g.to === c.name || g.from === c.name);
+  const ph = photosOf(c);
   openSheet(`<h2>${esc(c.name)}</h2>
-    ${c.phone?`<a class="meta" style="display:inline-block;color:inherit;text-decoration:underline" href="${waLink(c.phone,"")}" target="_blank">${I.wa} <bdi>${esc(c.phone)}</bdi></a>`:""}
-    <div class="meta">${esc(c.area||"")}${c.door?" · باب/شقة "+esc(c.door):""}</div>
-    ${c.birthday?`<div class="meta">🎂 ${shortDate("2000-"+String(c.birthday).slice(5))}</div>`:""}
-    <div class="btns">
-      ${c.phone?`<a class="btn wa" href="${waLink(c.phone,"")}" target="_blank">${I.wa} واتساب</a><a class="btn ghost" href="tel:${esc(c.phone)}">${I.phone} اتصال</a>`:""}
-      ${c.location?`<a class="btn ghost" href="${esc(c.location)}" target="_blank">${I.pin} اللوكيشن</a>`:""}
-    </div>
-    ${(photosOf(c).length||c.entry)?`<label class="f">بيتها</label><div class="card" style="padding:10px">
-      ${photosOf(c).length?`<div style="display:grid;grid-template-columns:repeat(${photosOf(c).length>1?2:1},1fr);gap:8px">${photosOf(c).map(d => `<img src="${esc(d)}" alt="صورة المدخل" style="width:100%;height:${photosOf(c).length>1?150:260}px;object-fit:cover;border-radius:12px;display:block;cursor:zoom-in" onclick="zoomImg(this.src)">`).join("")}</div>`:""}
-      ${c.entry?`<p class="meta" style="margin:8px 0 0">🚪 ${esc(c.entry)}</p>`:""}</div>`:""}
-    ${c.phone?`<div style="margin-top:8px">${locAskBtn(c.phone, "soft block")}</div>`:""}
-    ${(c.location||c.area)?`<button class="btn soft block" style="margin-top:8px" onclick="shareAddress('${jsq(c.id)}')">📤 أرسلي عنوانها (للمعالجة أو السواق)</button>`:""}
-    ${c.health?`<label class="f">صحتها وحساسية</label><div class="card"><p style="margin:0">⚠️ ${esc(c.health)}</p></div>`:""}
-    ${c.pref?`<label class="f">تفضيلاتها</label><div class="card"><p style="margin:0">${esc(c.pref)}</p></div>`:""}
-    ${c.source?`<div class="meta">عرفتنا من: ${esc(c.source)}</div>`:""}
-    ${c.phone?`<label class="f">أرسلي لها رسالة جاهزة</label>
-      <select class="inp" onchange="previewTpl('${jsq(c.id)}', this.value)">
-      <option value="">اختاري الرسالة…</option>${msgs.map(m => `<option value="${m.id}">${esc(m.title)}</option>`).join("")}</select><div id="tplPrev"></div>`:""}
-    ${c.notes?`<label class="f">ملاحظاتها</label><div class="card"><p style="margin:0">${esc(c.notes)}</p></div>`:""}
-    ${c.feedback?`<label class="f">ملاحظات وشكاوى</label><div class="card"><p style="margin:0">${esc(c.feedback)}</p></div>`:""}
-    <label class="f">مواعيدها (${AR(appts.length)})</label>
-    ${appts.length ? appts.map(a => `<div class="card clickable" style="padding:10px 14px" onclick="formAppt('${jsq(a.id)}')"><div class="row between"><b>${a.date ? niceDate(a.date) : a.cancelled ? (a.cKind==="postponed" ? "⏸ مؤجلة" + (a.followUp ? " (تابعيها " + shortDate(a.followUp) + ")" : "") : "🚫 ملغية") + (a.cDate ? " (كان " + shortDate(a.cDate) + ")" : "") : "⏳ بدون موعد بعد"}${a.time ? " · " + niceTime(a.time) : ""}</b><span class="tag ${stepsDone(a)===STEPS.length?"ok":""}">${AR(stepsDone(a))}/${AR(STEPS.length)} ✓</span></div>
-      <div class="meta">${esc(a.service||"")}${a.duration?" · "+esc(a.duration)+" د":""}${a.area?" · "+esc(a.area):""}</div>${a.notes?`<div class="meta">${esc(a.notes)}</div>`:""}</div>`).join("") : `<div class="meta">ما فيه زيارات مسجلة.</div>`}
-    <label class="f">القيفت كارد (${AR(cGifts.length)})</label>
-    ${cGifts.length ? cGifts.map(g => `<div class="card clickable" style="padding:10px 14px" onclick="showGift('${jsq(g.id)}')"><div class="row between"><div><b>${g.to===c.name?"مهداة لها":"أهدتها لـ "+esc(g.to)}</b> <span class="meta">${esc(g.type||"")}${g.no?" · "+esc(g.no):""}</span><div class="meta">${esc(g.service||"")}${g.part?` · <b>${giftLeft(g)}</b>`:""}</div></div>
-      ${giftStateLabel(g)}</div></div>`).join("") : `<div class="meta">ما فيه قيفت كارد.</div>`}
-    <div class="btns"><button class="btn" onclick="formAppt(null,'${jsq(c.id)}')">+ موعد جديد</button>
-      <button class="btn soft" onclick="formGift(null,{to:${esc(JSON.stringify(c.name))},_src:'client'})">🎁 + قيفت كارد مهداة لها</button></div>
-    <div class="btns"><button class="btn ghost" onclick="formClient('${jsq(c.id)}')">${I.edit} تعديل بياناتها</button></div>`);
+    ${c.phone ? `<div class="meta" style="font-size:16px"><bdi>${esc(c.phone)}</bdi></div>` : `<div class="banner">رقمها ناقص</div>`}
+    <div class="btns">${c.phone ? `<button class="btn soft" style="flex:2" onclick="cliMsgs('${jsq(c.id)}')">رسائلها</button><a class="btn ghost" href="${waLink(c.phone,"")}" target="_blank">${I.wa} محادثتها</a>` : ""}</div>
+    <div class="box2"><h3>عنوانها</h3>
+      ${(c.area||c.door) ? `<div>${esc(c.area||"")}${c.door ? " · بيت " + esc(c.door) : ""}</div>` : `<div class="meta">ما فيه عنوان.</div>`}
+      ${c.entry ? `<div class="meta">${esc(c.entry)}</div>` : ""}
+      ${ph.length ? `<div style="display:grid;grid-template-columns:repeat(${ph.length>1?2:1},1fr);gap:8px;margin-top:8px">${ph.map(d => `<img src="${esc(d)}" alt="صورة المدخل" style="width:100%;height:${ph.length>1?130:220}px;object-fit:cover;border-radius:12px;display:block;cursor:zoom-in" onclick="zoomImg(this.src)">`).join("")}</div>` : ""}
+      <div class="btns" style="margin-top:8px">${c.location ? `<a class="btn sm ghost" href="${esc(c.location)}" target="_blank">اللوكيشن</a>` : ""}
+        ${(c.location||c.area) ? `<button class="btn sm ghost" onclick="shareAddress('${jsq(c.id)}')">أرسلي عنوانها</button>` : ""}</div></div>
+    <div class="box2"><h3>مواعيدها <span class="meta">${AR(appts.length)}</span></h3>
+      ${appts.length ? `<div style="margin:0 -2px">${appts.map(a => `<div class="lrow" onclick="showAppt('${jsq(a.id)}')"><div class="grow"><b>${a.date ? niceDate(a.date) : a.cancelled ? (a.cKind==="postponed" ? "مؤجلة" : "ملغية") : "بدون موعد بعد"}${a.time ? " · " + niceTime(a.time) : ""}</b><div class="sb">${esc(svcFull(a.service||""))}</div></div><span class="tag ${stepsDone(a)===STEPS.length?"ok":""}">${AR(stepsDone(a))}/${AR(STEPS.length)}</span></div>`).join("")}</div>` : `<div class="meta">ما فيه مواعيد.</div>`}
+      <button class="btn soft block" style="margin-top:8px" onclick="formAppt(null,'${jsq(c.id)}')">+ موعد جديد</button></div>
+    <div class="box2"><h3>القيفت كارد <span class="meta">${AR(cGifts.length)}</span></h3>
+      ${cGifts.length ? cGifts.map(g => `<div class="lrow" onclick="showGift('${jsq(g.id)}')"><div class="grow"><b>${g.to===c.name?"مهداة لها":"أهدتها لـ "+esc(g.to)}</b><div class="sb"><bdi>${esc(g.no||"")}</bdi> · ${esc(g.service||"")}</div></div>${giftStateLabel(g)}</div>`).join("") : `<div class="meta">ما فيه.</div>`}
+      <button class="btn ghost block" style="margin-top:8px" onclick="formGift(null,{to:${esc(JSON.stringify(c.name))},_src:'client'})">+ قيفت كارد مهداة لها</button></div>
+    ${(c.notes||c.health||c.pref||c.feedback||c.source) ? `<div class="box2"><h3>ملاحظات</h3>
+      ${c.health ? `<div>${esc(c.health)}</div>` : ""}${c.pref ? `<div>${esc(c.pref)}</div>` : ""}${c.notes ? `<div class="meta">${esc(c.notes)}</div>` : ""}
+      ${c.feedback ? `<div class="meta">شكوى/ملاحظة: ${esc(c.feedback)}</div>` : ""}${c.source ? `<div class="meta">عرفتنا من: ${esc(c.source)}</div>` : ""}</div>` : ""}
+    <button class="btn ghost block" onclick="formClient('${jsq(c.id)}')">${I.edit} تعديل بياناتها</button>`);
 }
 
 const DOOR_KEYS = ["doorPhoto","doorPhoto2","doorPhoto3","doorPhoto4"];
@@ -1021,32 +1114,35 @@ const giftLeft = g => g.part ? "باقي " + (String(g.part).includes("مساج"
 const isInfGift = g => /^AD-/i.test(String(g.no||"").trim()) || String(g.from||"").trim() === "فريق نوفمبر";
 const cliGifts = () => DB.gifts.filter(g => !isInfGift(g));
 function vGiftsBody(q){
-  const f = sub.gifts; const GL = cliGifts();
-  const cnt = k => GL.filter(g => k === "valid" ? ["valid","soon"].includes(giftState(g)) : giftState(g) === k).length;
-  let list = GL.filter(g => f === "valid" ? ["valid","soon"].includes(giftState(g)) : giftState(g) === f);
-  if(f === "unsent") list.sort((a,b) => String(a.no).localeCompare(String(b.no)));
+  const GL = cliGifts(), done = sub.gifts === "done";
+  const isDoneG = g => ["used","expired"].includes(giftState(g));
+  let list = GL.filter(g => done ? isDoneG(g) : !isDoneG(g));
   if(q) list = list.filter(g => [g.to, g.from, g.no, giftPhone(g.to), giftPhone(g.from)].join(" ").includes(q));
-  if(f !== "unsent") list.sort((a,b) => f === "valid" || f === "soon" ? String(giftExp(a)).localeCompare(String(giftExp(b))) : String(b.sent).localeCompare(String(a.sent)));
-  let h = seg("gifts", [["unsent","لم ترسل " + AR(cnt("unsent"))],["valid","صالحة " + AR(cnt("valid"))],["soon","قربت تنتهي " + AR(cnt("soon"))],["used","مستخدمة " + AR(cnt("used"))],["expired","منتهية " + AR(cnt("expired"))]]);
-  h += list.map(giftCard).join("") || `<div class="empty">${GL.length ? "ما فيه قيفت كارد بهالحالة." : apiUrl() ? "ما فيه قيفت كارد للحين." : "التطبيق مو مربوط بقوقل شيت، فما تطلع القيفت كاردات اللي عندكم."}</div>`;
+  const nAct = GL.filter(g => !isDoneG(g)).length, nDone = GL.length - nAct;
+  let h = seg("gifts", [["active","الحالية " + AR(nAct)],["done","خلصت " + AR(nDone)]]);
+  const grp = (title, arr, note) => arr.length ? `<div class="dayh"><b>${title}</b><span class="meta">${AR(arr.length)}</span></div>${note ? `<div class="meta" style="margin:-4px 2px 4px">${note}</div>` : ""}${arr.map(giftCard).join("")}` : "";
+  const byExp = (a,b) => String(giftExp(a)).localeCompare(String(giftExp(b))), bySent = (a,b) => String(b.used||b.sent).localeCompare(String(a.used||a.sent));
+  if(done){
+    h += grp("مستخدمة", list.filter(g => giftState(g) === "used").sort(bySent)) + grp("منتهية", list.filter(g => giftState(g) === "expired").sort(bySent));
+  } else {
+    h += grp("لازم ترسلينها", list.filter(g => giftState(g) === "unsent").sort((a,b) => String(a.no).localeCompare(String(b.no))), "سويتيها بس لسى ما أرسلتيها")
+      + grp("قربت تنتهي", list.filter(g => giftState(g) === "soon").sort(byExp), "باقي عليها أسبوعين أو أقل، ذكّري صاحبتها")
+      + grp("صالحة", list.filter(g => giftState(g) === "valid").sort(byExp));
+  }
+  if(!list.length) h += `<div class="empty">${GL.length ? (q ? "ما لقيت شي بهالاسم." : "ما فيه.") : apiUrl() ? "ما فيه قيفت كارد للحين." : "التطبيق مو مربوط بقوقل شيت."}</div>`;
   return h;
 }
 function giftCard(g){
-  const st = giftState(g), exp = giftExp(g), n = daysUntil(exp);
-  const tag = st === "unsent" ? `<span class="tag gold">لم ترسل</span>` : st === "used" ? `<span class="tag ok">مستخدمة ✓</span>` : st === "expired" ? `<span class="tag warn">منتهية</span>`
-    : st === "soon" ? `<span class="tag gold">باقي ${AR(n)} يوم</span>` : `<span class="tag">صالحة${exp?` · باقي ${AR(n)} يوم`:""}</span>`;
-  const canUse = st === "valid" || st === "soon";
-  const two = String(g.service||"").includes("/") && !g.part;
-  return `<div class="card"><div class="clickable" onclick="showGift('${jsq(g.id)}')"><div class="row between"><div class="grow">
-      <h3>${esc(g.to||"—")}</h3><div class="meta">من: ${esc(g.from||"—")} · ${esc(g.type||"")}${g.no?` · <bdi>${esc(g.no)}</bdi>`:""}</div>
-      <div class="meta">${esc(g.service||"")}${g.part?` · <b>${giftLeft(g)}</b>`:""}</div>
-      <div class="meta">${st==="unsent"?"لسى ما أرسلتيها":`أُرسلت ${shortDate(g.sent)||"—"}${exp?` · تنتهي ${shortDate(exp)}`:""}`}${g.used?` · استُخدمت ${shortDate(g.used)}`:""}</div></div>
-      <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">${tag}<span class="tag violet">${g._src==="client"?"مهداة من عميلة":"هدية من نوفمبر"}</span></div></div></div>
-    <div class="btns"><button class="btn sm wa" onclick="openSample('${jsq(g.id)}')">${I.wa} إرسال</button><button class="btn sm soft" onclick="giftAppt('${jsq(g.id)}')">📅 موعد</button><button class="btn sm ghost" onclick="formGift('${jsq(g.id)}')">${I.edit} تعديل</button></div>
-    ${st==="unsent"?`<div class="btns"><button class="btn sm" onclick="markGiftSent('${jsq(g.id)}')">${CHECK} أرسلتها</button></div>`:""}
-    ${canUse?`<div class="btns"><button class="btn sm" onclick="useGift('${jsq(g.id)}','')">${CHECK} استخدمتها${g.part?" كلها":""}</button>
-      ${!g.part?`<button class="btn sm soft" onclick="useGift('${jsq(g.id)}','مساج')">باقي أظافر</button><button class="btn sm soft" onclick="useGift('${jsq(g.id)}','أظافر')">باقي مساج</button>`:""}</div>`:""}
-  </div>`;
+  return `<div class="box2 clickable" style="padding:10px 14px;margin:8px 0" onclick="showGift('${jsq(g.id)}')"><div class="row between" style="gap:10px">
+    <div class="grow"><div class="nm" style="font-weight:700;font-size:17px;color:var(--violet)">${esc(g.to||"—")}</div>
+    <div class="sb meta"><bdi>${esc(g.no||"")}</bdi> · ${g._src==="client" ? "من " + esc(g.from||"عميلة") : "من نوفمبر"}</div></div>${giftTag(g)}</div></div>`;
+}
+function giftTag(g){
+  const st = giftState(g), n = daysUntil(giftExp(g));
+  if(st === "unsent") return `<span class="tag gold">لم ترسل</span>`;
+  if(st === "used") return `<span class="tag ok">مستخدمة</span>`;
+  if(st === "expired") return `<span class="tag warn">منتهية</span>`;
+  return `<span class="tag ${st==="soon"?"gold":""}">${giftExp(g) ? "باقي " + AR(n) + " يوم" : "صالحة"}</span>`;
 }
 function markGiftSent(id){
   const g = DB.gifts.find(x => x.id === id); if(!g) return;
@@ -1080,26 +1176,29 @@ function showGift(id){
   const g = DB.gifts.find(x => x.id === id); if(!g) return;
   const st = giftState(g), exp = giftExp(g), canUse = st === "valid" || st === "soon";
   const row = (k, v) => v ? `<div class="row between" style="padding:8px 0;border-bottom:1px solid var(--line)"><span class="meta">${k}</span><b style="text-align:left">${v}</b></div>` : "";
-  openSheet(`<div id="giftView"><div class="row between"><h2>🎁 <bdi>${esc(g.no||"قيفت كارد")}</bdi></h2>${giftStateLabel(g)}</div>
-    <div class="card" style="padding:6px 14px">
-      ${row("إلى", esc(g.to||"—") + (giftPhone(g.to) ? ` <span class="meta"><bdi>${esc(giftPhone(g.to))}</bdi></span>` : ""))}
-      ${row("من", esc(g.from||"—") + (giftPhone(g.from) ? ` <span class="meta"><bdi>${esc(giftPhone(g.from))}</bdi></span>` : ""))}
-      ${row("نوعها", g._src==="client" ? "مهداة من عميلة" : "هدية من نوفمبر")}
-      ${row("البطاقة", esc(g.type||""))}
-      ${row("الخدمة", esc(g.service||""))}
+  const fromC = g._src === "client";
+  const pTo = giftPhone(g.to), pFrom = giftPhone(g.from);
+  openSheet(`<div id="giftView"><div class="row between"><h2><bdi>${esc(g.no||"قيفت كارد")}</bdi></h2>${giftStateLabel(g)}</div>
+    <div class="banner" style="margin:8px 0;text-align:center;font-weight:700">${fromC ? "عميلة أهدت عميلة" : "هدية من نوفمبر"}</div>
+    <div class="box2"><h3>المهداة لها</h3><div style="font-size:17px"><b>${esc(g.to||"—")}</b></div>
+      ${pTo ? `<div class="meta"><bdi>${esc(pTo)}</bdi></div>` : `<div class="tag warn" style="margin-top:4px">رقمها ناقص</div>`}
+      <button class="btn wa block" style="margin-top:8px" onclick="openSample('${jsq(g.id)}','to')">${I.wa} أرسلي لها الكارد</button></div>
+    ${fromC ? `<div class="box2"><h3>اللي أهدت</h3><div style="font-size:17px"><b>${esc(g.from||"—")}</b></div>
+      ${pFrom ? `<div class="meta"><bdi>${esc(pFrom)}</bdi></div>` : `<div class="tag warn" style="margin-top:4px">رقمها ناقص</div>`}
+      <button class="btn wa block" style="margin-top:8px" onclick="openSample('${jsq(g.id)}','from')">${I.wa} أرسلي لها العينة</button></div>` : ""}
+    <div class="box2" style="padding:6px 14px">
+      ${row("الخدمة", esc(g.service||""))}${row("البطاقة", esc(g.type||""))}
       ${st==="unsent" ? row("أُرسلت", "لسى لا") : row("أُرسلت", niceDate(g.sent)) + row("تنتهي", exp ? niceDate(exp) : "")}
       ${row("استُخدمت", g.used ? niceDate(g.used) : "")}
-      ${g.part ? row("الباقي", `<span style="color:var(--gold)">${giftLeft(g)}</span>`) : ""}
-    </div>
+      ${g.part ? row("الباقي", `<span style="color:var(--gold)">${giftLeft(g)}</span>`) : ""}</div>
     ${giftLocBox(g)}
     ${st==="unsent" ? `<button class="btn block" onclick="markGiftSent('${jsq(g.id)}')">${CHECK} أرسلتها (تبدأ الصلاحية من اليوم)</button>` : ""}
-    ${canUse ? `<label class="f">وش استخدمت؟</label>
-      <button class="btn block" onclick="useGift('${jsq(g.id)}','')">${CHECK} استخدمتها كلها</button>
-      ${!g.part ? `<div class="meta" style="margin-top:8px">أو استخدمت جزء بس:</div>
-      <div class="two"><button class="btn soft block" onclick="useGift('${jsq(g.id)}','مساج')">باقي الأظافر</button>
-        <button class="btn soft block" onclick="useGift('${jsq(g.id)}','أظافر')">باقي المساج</button></div>` : ""}` : ""}
-    ${g.used ? `<button class="btn ghost block" onclick="unuseGift('${jsq(g.id)}')">↩︎ رجعيها صالحة (لو انضغطت بالغلط)</button>` : ""}
-    <div class="btns"><button class="btn wa" onclick="openSample('${jsq(g.id)}')">${I.wa} إرسال</button><button class="btn soft" onclick="giftAppt('${jsq(g.id)}')">📅 موعد</button><button class="btn ghost" onclick="formGift('${jsq(g.id)}')">${I.edit} تعديل</button></div></div>`);
+    ${canUse ? `<div class="box2"><h3>وش استخدمت؟</h3>
+      <button class="btn block" onclick="useGift('${jsq(g.id)}','')">${CHECK} استخدمتها${g.part ? " كلها" : ""}</button>
+      ${!g.part && String(g.service||"").match(/\/|\+|،/) ? `<div class="two" style="margin-top:8px"><button class="btn soft block" onclick="useGift('${jsq(g.id)}','مساج')">باقي الأظافر</button>
+        <button class="btn soft block" onclick="useGift('${jsq(g.id)}','أظافر')">باقي المساج</button></div>` : ""}</div>` : ""}
+    ${g.used ? `<button class="btn ghost block" onclick="unuseGift('${jsq(g.id)}')">رجعيها صالحة (لو انضغطت بالغلط)</button>` : ""}
+    <div class="btns"><button class="btn soft" onclick="giftAppt('${jsq(g.id)}')">+ موعد لها</button><button class="btn ghost" onclick="formGift('${jsq(g.id)}')">${I.edit} تعديل</button></div></div>`);
 }
 function formGift(id, preset){
   const g = DB.gifts.find(x => x.id === id) || {_src:"november", type:"كلاسيك", sent: today(), ...(preset||{})};
@@ -1335,7 +1434,7 @@ async function makePdf(pages, name, links, size){
   if(links) doc.setProperties({title: "November Gift Card"});
   return new File([doc.output("blob")], name, {type:"application/pdf"});
 }
-async function openSample(id){
+async function openSample(id, only){
   let g = DB.gifts.find(x => x.id === id); if(!g) return;
   if(!g.no){ g = {...g, no: nextGiftNo()}; upsert("gifts", g); }
   openSheet(`<div class="row between"><h2>عينة القيفت كارد</h2><button class="btn sm" onclick="formGift('${jsq(g.id)}')">${I.edit} تعديل</button></div><div class="meta">${esc(g.type||"كلاسيك")} · ${esc(g.no)} · من ${esc(g.from||"—")} إلى ${esc(g.to||"—")}</div>
@@ -1355,10 +1454,11 @@ async function openSample(id){
     if(upC) SAMPLE.cardPdf = upC;
     SAMPLE.upS = upS; SAMPLE.upC = upC;
     $("#smpBox").outerHTML = `<img src="${URL.createObjectURL(SAMPLE.smp)}" style="width:100%;border-radius:14px;border:1px solid var(--line);margin-top:10px" alt="العينة">
-      <label class="f">١. للي أهدت (${esc(g.from||"")}${giftPhone(g.from)?" · "+esc(giftPhone(g.from)):""})</label>
-      ${giftSendBtns("from")}
-      <label class="f">٢. لصاحبة الهدية (${esc(g.to||"")}${giftPhone(g.to)?" · "+esc(giftPhone(g.to)):""})</label>
-      ${giftSendBtns("to")}
+      ${only === "to" ? "" : `<label class="f">للي أهدت (${esc(g.from||"")}${giftPhone(g.from)?" · "+esc(giftPhone(g.from)):""})</label>
+      ${giftSendBtns("from")}`}
+      ${only === "from" ? "" : `<label class="f">لصاحبة الهدية (${esc(g.to||"")}${giftPhone(g.to)?" · "+esc(giftPhone(g.to)):""})</label>
+      ${giftSendBtns("to")}`}
+      ${only ? `<button class="btn ghost block" onclick="showGift('${jsq(g.id)}')">‹ رجوع للكارد</button>` : ""}
       ${(SAMPLE.upS||SAMPLE.upC)?`<button class="btn ghost block" onclick="swapGiftFiles()">🔁 الملفات معكوسة؟ بدّليهم</button>`:""}
       <div class="meta" style="margin-top:8px">اضغطي الزر الأخضر ← واتساب ← محادثتها، وتروح الرسالة تحت الملف. وإذا ما طلعت، «نسخ الرسالة» والصقيها.</div>`;
   }catch(e){ const b = $("#smpBox"); if(b) b.textContent = "ما قدرت أجهز العينة، تأكدي من النت وجربي مرة ثانية."; }
@@ -1548,33 +1648,41 @@ function vInfluencers(){
   let h = head("المشاهير", AR(all.length) + " مشهورة");
   h += seg("influencers", [["all","الكل"], ...INF_ST.map(([v,l]) => [v, l + " " + AR(counts[v])]), ["cancel", "تكنسلت / رفضت " + AR(counts.cancel)], ["gifts", "🎁 قيفت كارد " + AR(ig.length)]]);
   if(f === "gifts") return h + (ig.map(giftCard).join("") || `<div class="empty">ما فيه قيفت كارد للمشاهير.</div>`);
-  h += list.map(x => {
-    const st = infStatus(x), i = INF_ST.findIndex(s => s[0] === st);
-    const after = afterText();
-    const tt = String(x.tiktok||"").trim(), ttUrl = tt ? "https://www.tiktok.com/" + (tt[0]==="@" ? tt : "@" + tt) : "";
-    return `<div class="card"><div class="row between"><div class="grow clickable" onclick="formInf('${jsq(x.id)}')">
-      <h3>${esc(x.name)}</h3><div class="meta"><bdi>${esc(tt)}</bdi>${x.via?" · "+esc(x.via):""}</div>
-      <div class="meta">${esc(x.service||"")}${x.date?" · الموعد "+shortDate(x.date):""}${x.postDate?" · نشرت "+shortDate(x.postDate):""}</div>
-      ${x.replied?`<div class="meta">💬 ${esc(x.replied)}</div>`:""}
-      ${x.notes?`<p class="meta">${esc(x.notes)}</p>`:""}</div>${x.code?`<span class="tag">${esc(x.code)}</span>`:""}</div>
-      ${st==="cancel" ? `<div class="banner" style="margin-top:10px">✕ تكنسلت / رفضت</div>` : `<div class="statusbar">${INF_ST.map(([v,l],j) => `<button class="${st===v?"on":j<i?"past":""}" onclick="infStep('${jsq(x.id)}','${v}')">${l}</button>`).join("")}</div>`}
-      <div class="btns">
-        ${x.phone?`<a class="btn sm wa" href="${waLink(x.phone, outreachText(x.id))}" target="_blank">${I.wa} رسالة التعاون</a>
-          <a class="btn sm soft" href="${waLink(x.phone, after)}" target="_blank">${I.wa} بعد الموافقة</a>
-          <button class="btn sm soft" onclick="openCoverage('${jsq(x.phone)}')">📍 خارج التغطية</button>
-          <a class="btn sm soft" href="${waLink(x.phone, paidText())}" target="_blank">💰 إعلان مدفوع</a>
-          <a class="btn sm soft" href="${waLink(x.phone, tt2waText())}" target="_blank">${I.wa} قالت كلموني واتس</a>
-          <a class="btn sm soft" href="${waLink(x.phone, norepText())}" target="_blank">🔁 ما ردت</a>
-          ${locAskBtn(x.phone)}`:""}
-        ${infLoc(x.id)?`<button class="btn sm soft" style="flex-basis:100%" onclick="shareInfAddress('${jsq(x.id)}')">📤 أرسلي عنوانها (للمعالجة أو السواق)</button>`:""}
-        ${ttUrl?`<a class="btn sm ghost" href="${esc(ttUrl)}" target="_blank">${I.link} تيك توك</a>`:""}
-        ${st==="done"||st==="booked"?`<button class="btn sm" onclick="infPosted('${jsq(x.id)}')">${CHECK} نشرت</button>`:""}
-        ${st!=="cancel"&&st!=="posted" ? `<button class="btn sm" onclick="quickInfAppt('${jsq(x.id)}')">📅 ${infAppt(x.id) ? "موعدها" : "حددي موعد"}</button>` : ""}
-        ${infPhotos(x.id) ? `<button class="btn sm" style="background:var(--green,#5E8B6A)" onclick="toggleInfPhotos('${jsq(x.id)}')">📸 أرسلت الصور ✓</button>` : `<button class="btn sm ghost" onclick="toggleInfPhotos('${jsq(x.id)}')">📸 أرسلت الصور؟</button>`}
-        ${st==="cancel" ? `<button class="btn sm soft" onclick="infStep('${jsq(x.id)}','reply')">رجعيها بانتظار الرد</button>` : st!=="posted" ? `<button class="btn sm ghost" onclick="infStep('${jsq(x.id)}','cancel')">✕ تكنسلت / رفضت</button>` : ""}
-      </div></div>`;
-  }).join("") || `<div class="empty">${all.length ? "ما فيه أحد بهالحالة." : "اضغطي + وأضيفي أول مشهورة.<br>(بعد ربط قوقل شيت تطلع لك كل المشاهير اللي عندكم)"}</div>`;
+  h += list.length ? `<div class="box2" style="padding:2px 14px">${list.map(x => {
+    const st = infStatus(x), lab = st === "cancel" ? "تكنسلت / رفضت" : (INF_ST.find(s => s[0] === st) || ["",""])[1];
+    const ap = infAppt(x.id);
+    return `<div class="lrow" onclick="showInf('${jsq(x.id)}')"><div class="grow"><div class="nm">${esc(x.name)}</div>
+      <div class="sb">${ap && ap.date ? "موعدها " + shortDate(ap.date) : esc(x.code||"")}</div></div><span class="tag ${st==="posted"?"ok":st==="cancel"?"warn":""}">${esc(lab)}</span></div>`;
+  }).join("")}</div>` : `<div class="empty">${all.length ? "ما فيه أحد بهالحالة." : "اضغطي + وأضيفي أول مشهورة."}</div>`;
   return h;
+}
+function showInf(id){
+  const x = DB.influencers.find(i => i.id === id); if(!x) return closeSheet();
+  const st = infStatus(x), i = INF_ST.findIndex(s => s[0] === st);
+  const tt = String(x.tiktok||"").trim(), ttUrl = tt ? "https://www.tiktok.com/" + (tt[0]==="@" ? tt : "@" + tt) : "";
+  const ap = infAppt(x.id), loc = infLoc(x.id);
+  openSheet(`<div id="infView"><div class="row between"><h2>${esc(x.name)}</h2>${x.code?`<span class="tag">${esc(x.code)}</span>`:""}</div>
+    <div class="meta">${tt ? `<a href="${esc(ttUrl)}" target="_blank" style="color:inherit"><bdi>${esc(tt)}</bdi></a>` : ""}${x.phone ? " · <bdi>" + esc(x.phone) + "</bdi>" : ""}</div>
+    <div class="box2"><h3>حالتها</h3>
+      ${st==="cancel" ? `<div class="banner">تكنسلت / رفضت</div>` : `<div class="statusbar">${INF_ST.map(([v,l],j) => `<button class="${st===v?"on":j<i?"past":""}" onclick="infStep('${jsq(x.id)}','${v}')">${l}</button>`).join("")}</div>`}</div>
+    <div class="btns">${x.phone ? `<button class="btn soft" style="flex:2" onclick="infMsgs('${jsq(x.id)}')">رسائلها</button><a class="btn ghost" href="${waLink(x.phone,"")}" target="_blank">${I.wa} محادثتها</a>` : `<div class="banner">رقمها ناقص</div>`}</div>
+    <div class="box2"><h3>موعدها</h3>
+      <div>${ap && ap.date ? niceDate(ap.date) + (ap.time ? " · " + niceTime(ap.time) : "") : "ما تحدد"}</div>${x.service ? `<div class="meta">${esc(x.service)}</div>` : ""}
+      ${st!=="cancel"&&st!=="posted" ? `<button class="btn soft block" style="margin-top:8px" onclick="quickInfAppt('${jsq(x.id)}')">${ap ? "تعديل موعدها" : "حددي موعد"}</button>` : ""}</div>
+    <div class="box2"><h3>عنوانها</h3>${loc ? `<div>${esc(loc.area||"")}${loc.door ? " · بيت " + esc(loc.door) : ""}</div>
+      <button class="btn sm ghost" style="margin-top:8px" onclick="shareInfAddress('${jsq(x.id)}')">أرسلي عنوانها</button>` : `<div class="meta">ما فيه عنوان. عدليه من «تعديل».</div>`}</div>
+    <div class="box2"><h3>بعد الخدمة</h3>
+      <button class="btn ${infPhotos(x.id) ? "" : "ghost"} block" onclick="toggleInfPhotos('${jsq(x.id)}')">${infPhotos(x.id) ? CHECK + " أرسلت الصور" : "أرسلت الصور؟"}</button>
+      ${st==="done"||st==="booked" ? `<button class="btn block" style="margin-top:8px" onclick="infPosted('${jsq(x.id)}')">${CHECK} نشرت</button>` : ""}</div>
+    ${x.notes ? `<div class="box2"><h3>ملاحظات</h3><div class="meta">${esc(x.notes)}</div></div>` : ""}
+    <div class="btns"><button class="btn ghost" onclick="formInf('${jsq(x.id)}')">${I.edit} تعديل</button>
+    ${st==="cancel" ? `<button class="btn ghost" onclick="infStep('${jsq(x.id)}','reply')">رجعيها بانتظار الرد</button>` : st!=="posted" ? `<button class="btn ghost" onclick="infStep('${jsq(x.id)}','cancel')">تكنسلت / رفضت</button>` : ""}</div></div>`);
+}
+function infMsgs(id){
+  const x = DB.influencers.find(i => i.id === id); if(!x || !x.phone) return;
+  const items = [{t:"رسالة التعاون", x: outreachText(id), raw:1}, {t:"بعد الموافقة", x: afterText(), raw:1}, {t:"قالت كلموني واتس", x: tt2waText(), raw:1},
+    {t:"ما ردت", x: norepText(), raw:1}, {t:"طلب اللوكيشن", x: locAskText(), raw:1}, {t:"خارج التغطية", x: covTpl(), raw:1}, {t:"إعلان مدفوع", x: paidText(), raw:1}];
+  openMsgs(x.phone, {client: x.name}, items, "رسائل " + firstName(x.name));
 }
 function outreachText(id){ const x = DB.influencers.find(i => i.id === id); return ((DB.messages.find(m => m.title === "رسالة التواصل مع المشهورة") || {}).text || "").replace("[الاسم]", x ? firstName(x.name) : ""); }
 /* خارج التغطية: تكتب الحي وتشوف الرسالة قبل الواتس */
@@ -1606,6 +1714,7 @@ function toggleInfPhotos(id){
   const x = DB.influencers.find(i => i.id === id), on = !infPhotos(id);
   upsert("infmedia", {id, name: x ? x.name : "", code: x ? x.code : "", photos: on ? "نعم" : "لا", date: on ? today() : ""});
   toast(on ? "أرسلت الصور ✓ 💜" : "انشال ✓");
+  if($("#infView")) showInf(id);
 }
 const INF_SVCS = ["مساج ريلاكس","مساج سويدي","مساج ديب تيشو","مانيكير سبا"];
 const infAppt = id => DB.appointments.find(a => a.infId === id);
@@ -1667,8 +1776,11 @@ function saveQuickInf(){
   selDay = qa.date; calMonth = selDay.slice(0,7);
   closeSheet(); toast(qa.date === today() ? "انضاف لمواعيد اليوم ✓ 💜" : "انحفظ الموعد ✓ 💜");
 }
-function infPosted(id){ const x = DB.influencers.find(i => i.id === id); setInfState(id, "-"); upsert("influencers", {...x, posted:"نعم", postDate: x.postDate || today(), status:"تم النشر"}); toast("نشرت ✓ 💜"); }
+function infPosted(id){ const x = DB.influencers.find(i => i.id === id); setInfState(id, "-"); upsert("influencers", {...x, posted:"نعم", postDate: x.postDate || today(), status:"تم النشر"}); toast("نشرت ✓ 💜"); if($("#infView")) showInf(id); }
 function infStep(id, v){
+  const inView = !!$("#infView"); infStep0(id, v); if(inView && ["cancel","reply","wait"].includes(v)) showInf(id);
+}
+function infStep0(id, v){
   const x = DB.influencers.find(i => i.id === id); if(!x) return;
   if(v === "posted") return infPosted(id);
   if(v === "cancel"){ setInfState(id, INF_CANCEL); upsert("influencers", {...x, status: INF_CANCEL}); return toast("انحفظت: تكنسلت / رفضت"); }
@@ -1759,32 +1871,29 @@ function formAppt(id, clientId, preset){
   preset = preset || {}; pendingEventId = preset.eventId || "";
   const a = DB.appointments.find(x => x.id === id) || {date: ("date" in preset) ? preset.date : today(), time: preset.time || "", client: preset.client || "", clientId: clientId||"", service: preset.service || "", notes: preset.notes || ""};
   const c0 = DB.clients.find(c => c.id === (a.clientId||clientId));
+  const hasAddr0 = !!(a.area || (c0 && (c0.area || c0.location)));
   openSheet(`<h2>${id?"تعديل الموعد":"موعد جديد"}</h2>
     <div class="meta">الحجز نفسه في Fresha، هنا بس عشان جدولكم.</div>
-    <label class="f" for="a_client">العميلة</label>
+    <div class="fsec"><div class="fsh">الاسم والموعد</div>
+    <label class="f" for="a_client">اسمها</label>
     <input class="inp" id="a_client" list="cliList" value="${esc(a.client || (c0 && c0.name) || "")}" placeholder="اكتبي اسمها" onchange="fillApptClient(this.value)">
     <datalist id="cliList">${DB.clients.map(c => `<option value="${esc(c.name)}">`).join("")}</datalist>
-    <div class="two">${F("a_date","اليوم",a.date,"date")}${F("a_time","الوقت",a.time,"time")}</div>
-    ${svcPick("a_service", a.service||"")}
-    ${S("a_dur","المدة (عشان الكالندر)", a.duration||"60", durOptions(a.duration||"60"))}
+    <div class="two">${F("a_date","اليوم",a.date,"date")}${F("a_time","الوقت",a.time,"time")}</div></div>
+    <div class="fsec"><div class="fsh">الخدمة</div>${svcPick("a_service", a.service||"")}</div>
+    <div class="fsec"><div class="fsh">رقمها</div>
     ${F("a_phone","رقم الجوال", a.phone || (c0 && c0.phone) || "", "tel", "05xxxxxxxx")}
-    <button type="button" class="btn wa block" style="margin-top:8px" onclick="sendBookingMsg()">${I.wa} أرسلي لها رسالة الحجز</button>
-    <div class="meta">تفتح الواتس على رقمها والرسالة جاهزة باسمها وخدمتها.</div>
-    <div class="two">${F("a_area","الحي", a.area || (c0 && c0.area) || "")}${F("c_door","رقم الباب / الشقة", (c0 && c0.door) || "")}</div>
+    <button type="button" class="btn wa block" style="margin-top:8px" onclick="sendBookingMsg()">${I.wa} أرسلي لها رسالة الحجز</button></div>
+    <details class="fsec opt"><summary class="fsh">العنوان ${hasAddr0 ? `<span class="tag ok">موجود</span>` : `<span class="tag warn">ناقص</span>`}</summary>
+    <div class="two">${F("a_area","الحي", a.area || (c0 && c0.area) || "")}${F("c_door","رقم البيت / الشقة", (c0 && c0.door) || "")}</div>
     ${F("c_loc","رابط اللوكيشن (قوقل ماب)", (c0 && c0.location) || "", "url", "الصقي رابط اللوكيشن اللي أرسلته")}
-    <div class="btns" style="margin-top:6px"><button class="btn sm soft" onclick="openMap()">🗺️ افتحيه بقوقل ماب</button>
-      <button class="btn sm ghost" onclick="locHere()">📍 أنا عندها الحين؟ خذي موقعي</button></div>
+    <div class="btns" style="margin-top:6px"><button class="btn sm soft" onclick="openMap()">افتحيه بقوقل ماب</button>
+      <button class="btn sm ghost" onclick="locHere()">أنا عندها الحين؟ خذي موقعي</button></div>
     ${T("c_entry","وصف المدخل", (c0 && c0.entry) || "", "مثلًا: فيلا بيضاء، الباب الجانبي، الدور الثاني")}
-    ${doorBlock(c0)}
-    ${T("c_health","صحتها وحساسية", (c0 && c0.health) || "", "مثلًا: حامل، حساسية من زيت")}
-    <div class="meta">العنوان والصورة والصحة تنحفظ بملفها، وتطلع لك بكل مواعيدها الجاية.</div>
-    ${T("a_notes","ملاحظات الموعد", a.notes||"", "مثلًا: بيرثداي، تحب ضغط خفيف")}
-    ${id && svcParts(a.service).parts.length > 1 ? `<button class="btn soft block" style="margin-top:18px" onclick="splitAppt('${jsq(id)}')">✂️ خدمة تتأجل لموعد ثاني</button>
-      <div class="meta">تشيلها من هالموعد وتنحفظ لها موعد ثاني «بانتظار تحديد الموعد»، عشان لما تقفلين الطلب ما تروح.</div>` : ""}
-    ${id ? `<div class="btns" style="margin-top:18px"><button class="btn soft" onclick="postponeAppt('${jsq(id)}')">⏸ ${a.cKind==="postponed"?"غيّري وقت المتابعة":"مؤجلة"}</button>
-      ${a.cancelled && a.cKind !== "postponed" ? "" : `<button class="btn soft" onclick="cancelAppt('${jsq(id)}')">🚫 ملغية</button>`}</div>
-      <div class="meta">تنشال من التقويم والتذكيرات، وتنحفظ بياناتها في العميلات تحت «⏸ مؤجلة / ملغية».</div>` : ""}
-    ${a.cancelled ? `<div class="banner" style="margin-top:14px">${a.cKind==="postponed" ? "⏸ مؤجلة" + (a.followUp ? "، تابعيها " + shortDate(a.followUp) : "") : "🚫 ملغية"}${a.cDate ? " (كان " + shortDate(a.cDate) + (a.cTime ? " " + niceTime(a.cTime) : "") + ")" : ""}. حطي يوم ووقت جديد واحفظي يرجع موعد عادي.</div>` : ""}
+    ${doorBlock(c0)}</details>
+    <details class="fsec opt"><summary class="fsh">ملاحظات ${(a.notes || (c0 && c0.health)) ? `<span class="tag ok">موجود</span>` : `<span class="tag">فاضي</span>`}</summary>
+    ${T("a_notes","ملاحظات الموعد", [a.notes, !id && c0 && c0.health ? "" : ""].filter(Boolean).join(""), "مثلًا: بيرثداي، حامل، حساسية من زيت")}
+    ${S("a_dur","المدة (عشان الكالندر)", a.duration||"60", durOptions(a.duration||"60"))}
+    <input type="hidden" id="c_health" value="${esc((c0 && c0.health) || "")}"></details>
     ${actions(`saveAppt('${id||""}')`, id?`remove('appointments','${id}');closeSheet()`:"")}`);
 }
 function svcParts(svc){
@@ -2101,7 +2210,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-10d";
+const BUILD = "2026-12-10e";
 let lastVerCheck = 0, newBuild = "";
 async function hardRefresh(){
   const b = $("#refbtn"); if(b.classList.contains("spin")) return; b.classList.add("spin");
