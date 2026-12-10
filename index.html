@@ -531,8 +531,8 @@ function vToday(){
     `<button class="iconbtn" onclick="formSettings()" aria-label="الإعدادات">${I.gear}</button>`);
   if(d.getDay() === 0) h += `<div class="banner">اليوم الأحد، إجازة 🤍</div>`;
   if(apiUrl() && isStandalone() && pushOK() && !pushOn() && store.get("nov_push_srv", false) && !store.get("nov_push_hide", false)) h += `<div class="card beige clickable" onclick="enablePush()"><div class="row between"><b>🔔 فعّلي الإشعارات على هالجوال</b><button class="btn sm ghost" onclick="event.stopPropagation();store.set('nov_push_hide',true);render()">✕</button></div><div class="meta">توصلك المهام والمواعيد والناقص حتى والتطبيق مقفل</div></div>`;
-  h += `<div class="stat"><div class="card beige"><div class="num">${AR(todays.length)}</div><div class="lbl">مواعيد اليوم</div></div>
-        <div class="card beige"><div class="num">${AR(week.length)}</div><div class="lbl">مواعيد هذا الأسبوع</div></div></div>`;
+  h += `<div class="stat"><div class="card beige clickable" onclick="listAppts('today')"><div class="num">${AR(todays.length)}</div><div class="lbl">مواعيد اليوم ‹</div></div>
+        <div class="card beige clickable" onclick="listAppts('week')"><div class="num">${AR(week.length)}</div><div class="lbl">مواعيد هذا الأسبوع ‹</div></div></div>`;
   soon.forEach(o => { const n = daysUntil(o.date); h += `<div class="banner">🗓 ${esc(o.name)} ${n===0?"اليوم":"بعد "+AR(n)+" يوم"}. ${esc(o.note||"")}</div>`; });
   const genOpen = DB.tasks.filter(x => isGen(x) && !isDone(x.done)).length;
   h += seg("today", [["cal","التقويم والمواعيد"],["tasks","مهام اليوم"],["general","مهام عامة" + (genOpen ? " " + AR(genOpen) : "")]]);
@@ -694,6 +694,25 @@ function calSync(a){
   if(!g) return `<div class="meta" style="color:#B0542E">⚠️ مو موجود في قوقل كالندر</div>`;
   if(g.date !== a.date || g.time !== want) return `<div class="meta" style="color:#B0542E">⚠️ الكالندر على ${g.date !== a.date ? shortDate(g.date) + " " : ""}${niceTime(g.time)}، مو متزامن</div>`;
   return `<div class="meta">✓ في قوقل كالندر</div>`;
+}
+function listAppts(kind){
+  const [ws, we] = weekRange(); const t = today();
+  const list = DB.appointments.filter(a => a.date && (kind === "today" ? a.date === t : a.date >= ws && a.date <= we))
+    .sort((a,b)=>(a.date+(a.time||"")).localeCompare(b.date+(b.time||"")));
+  const days = [...new Set(list.map(a => a.date))];
+  const row = a => { const c = DB.clients.find(x => x.id === a.clientId); const ph = a.phone || (c && c.phone); const dn = stepsDone(a);
+    return `<div class="card clickable" onclick="formAppt('${jsq(a.id)}')" style="margin:8px 0"><div class="row between" style="align-items:flex-start;gap:10px">
+      <div style="min-width:64px;text-align:center"><b style="font-size:18px">${a.time?esc(niceTime(a.time)):"--"}</b></div>
+      <div class="grow"><b style="font-size:17px">${esc(a.client||"عميلة")}</b>
+        <div class="meta">${esc(a.service||"")}${a.duration?" · "+esc(a.duration)+" د":""}</div>
+        ${a.area?`<div class="meta">📍 ${esc(a.area)}</div>`:""}
+        ${ph?`<div class="meta">📞 ${esc(ph)}</div>`:""}
+        <div class="meta">${dn===STEPS.length?"✓ خلصت كل الخطوات":"الخطوات "+AR(dn)+" من "+AR(STEPS.length)}</div></div></div></div>`; };
+  const body = days.map(d => { const dt = new Date(d + "T12:00:00"); const n = list.filter(a => a.date === d);
+    return `<div style="margin-top:14px"><div class="row between"><b style="font-size:18px">${DAYS[dt.getDay()]} ${AR(dt.getDate())} ${MONTHS[dt.getMonth()]}${d===t?" · اليوم":""}</b><span class="tag">${AR(n.length)} ${n.length===1?"موعد":"مواعيد"}</span></div>${n.map(row).join("")}</div>`; }).join("");
+  openSheet(`<h2>${kind==="today"?"مواعيد اليوم":"مواعيد هذا الأسبوع"} 💜</h2><div class="meta">${kind==="today"?"":"من السبت إلى الجمعة · "}${AR(list.length)} ${list.length===1?"موعد":"مواعيد"} · اضغطي على الموعد لتفاصيله</div>
+    ${body || `<div class="empty">ما فيه مواعيد ${kind==="today"?"اليوم":"هالأسبوع"}.</div>`}
+    <button class="btn ghost block" style="margin-top:16px" onclick="closeSheet()">✕ رجوع</button>`);
 }
 function apptCard(a){
   const c = DB.clients.find(x => x.id === a.clientId);
@@ -2043,7 +2062,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-10a";
+const BUILD = "2026-12-10b";
 let lastVerCheck = 0, newBuild = "";
 async function hardRefresh(){
   const b = $("#refbtn"); if(b.classList.contains("spin")) return; b.classList.add("spin");
