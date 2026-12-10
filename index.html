@@ -731,6 +731,8 @@ function apptCard(a){
       ${phone?`<a class="iconbtn" href="${waLink(phone,"")}" target="_blank" aria-label="واتساب" style="color:#5E8C6A">${I.wa}</a>`:""}
     </div>
     <div class="progress" style="margin-top:12px"><i style="width:${done/STEPS.length*100}%"></i></div>
+    ${nextStepBox(a, phone)}
+    <details style="margin-top:8px"><summary class="meta" style="cursor:pointer;padding:6px 0">كل الخطوات (${AR(done)} من ${AR(STEPS.length)}) ▾</summary>
     ${STEPS.map(([k, label, tpl]) => {
       const m = tpl && DB.messages.find(x => x.title === tpl);
       const locGot = DB.messages.find(x => x.title === "استلام موقع");
@@ -739,8 +741,17 @@ function apptCard(a){
         ${m && phone && !a[k] ? `<a class="btn sm wa" style="min-height:40px;padding:0 12px" onclick="event.stopPropagation()" href="${waLink(phone, fillTpl(m.text, a))}" target="_blank">${I.wa} أرسلي</a>` : ""}
         ${k === "s_location" && phone && !a[k] && locGot ? `<a class="btn sm soft" style="min-height:40px;padding:0 12px" onclick="event.stopPropagation();setTimeout(()=>toggleStep('${jsq(a.id)}','s_location'),500)" href="${waLink(phone, fillTpl(locGot.text, a))}" target="_blank">📍 استلمته</a>` : ""}
       </div>`;
-    }).join("")}
+    }).join("")}</details>
   </div>`;
+}
+function nextStepBox(a, phone){
+  const nx = STEPS.find(([k]) => !a[k]);
+  if(!nx) return `<div class="banner" style="margin-top:12px;text-align:center">✓ خلصتي كل الخطوات</div>`;
+  const [k, label, tpl] = nx; const m = tpl && DB.messages.find(x => x.title === tpl);
+  const big = m && phone
+    ? `<a class="btn wa block" style="min-height:54px;font-size:17px" href="${waLink(phone, fillTpl(m.text, a))}" target="_blank" onclick="setTimeout(()=>toggleStep('${jsq(a.id)}','${k}'),500)">${I.wa} ${label.replace("أرسلنا","أرسلي").replace("استلمنا اللوكيشن","اطلبي اللوكيشن")}</a>`
+    : `<button class="btn block" style="min-height:54px;font-size:17px" onclick="toggleStep('${jsq(a.id)}','${k}')">✓ ${label.replace("تم الحجز","حجزتها").replace("قفلنا","قفلت")}</button>`;
+  return `<div style="margin-top:12px"><div class="meta" style="margin-bottom:6px">الخطوة الجاية:</div>${big}</div>`;
 }
 function gcalCard(g){
   return `<div class="card"><div class="row between"><div class="grow"><span class="tag violet">من قوقل كالندر</span>
@@ -2090,7 +2101,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-10c";
+const BUILD = "2026-12-10d";
 let lastVerCheck = 0, newBuild = "";
 async function hardRefresh(){
   const b = $("#refbtn"); if(b.classList.contains("spin")) return; b.classList.add("spin");
