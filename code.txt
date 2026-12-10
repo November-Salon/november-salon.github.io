@@ -9,6 +9,18 @@
  * - بعد اللصق شغّلي setup مرة وحدة (تجهز الإشعارات والصلاحيات)، وبعدين Deploy ← Manage deployments ← New version.
  */
 
+/* تقويم نوفمبر: تقويم صاحب الشيت (أو Script property اسمها CAL_ID). المواعيد تروح له دايم، حتى لو الكود انشر من حساب ثاني */
+let CAL_CACHE_ = null;
+function CAL_() {
+  if (CAL_CACHE_) return CAL_CACHE_;
+  try {
+    let id = PropertiesService.getScriptProperties().getProperty('CAL_ID');
+    if (!id) { const o = SpreadsheetApp.getActiveSpreadsheet().getOwner(); id = o ? o.getEmail() : ''; }
+    if (id) CAL_CACHE_ = CalendarApp.getCalendarById(id);
+  } catch (e) { CAL_CACHE_ = null; }
+  if (!CAL_CACHE_) CAL_CACHE_ = CalendarApp.getDefaultCalendar();
+  return CAL_CACHE_;
+}
 const EVENT_COLS = { appointments: true, occasions: true };
 const TZ = 'Asia/Riyadh';
 const MORNING_HOUR = 9; // تذكير الصباح الساعة ٩
@@ -428,7 +440,7 @@ function syncOne_(col, it, props, cal) {
     const want = wantedEvent_(col, it);
     const sig = want ? want.date + '|' + want.title : '';
     if (saved && saved.slice(saved.indexOf('|') + 1) === sig) return;
-    cal = cal || CalendarApp.getDefaultCalendar();
+    cal = cal || CAL_();
     let ev = null;
     if (saved) { try { ev = cal.getEventById(saved.split('|')[0]); } catch (e) { ev = null; } }
     if (!want) { if (ev) ev.deleteEvent(); props.deleteProperty(key); return; }
@@ -455,7 +467,7 @@ function syncMappedEvents_(cols) {
         const want = wantedEvent_(col, it), saved = all['ev_' + col + '_' + it.id];
         const sig = want ? want.date + '|' + want.title : '';
         if ((saved ? saved.slice(saved.indexOf('|') + 1) : '') === sig) return;
-        cal = cal || CalendarApp.getDefaultCalendar();
+        cal = cal || CAL_();
         syncOne_(col, it, props, cal);
       });
       Object.keys(all).forEach(function (k) {
@@ -471,7 +483,7 @@ function calendarEvents_() {
     const tz = TZ;
     const now = new Date();
     const from = new Date(now.getTime() - 35 * 86400000), to = new Date(now.getTime() + 100 * 86400000);
-    return CalendarApp.getDefaultCalendar().getEvents(from, to).map(function (ev) {
+    return CAL_().getEvents(from, to).map(function (ev) {
       const st = ev.getStartTime();
       return {
         id: ev.getId(), title: ev.getTitle(), allDay: ev.isAllDayEvent(),
@@ -486,7 +498,7 @@ function withEvent_(col, item) {
   const old = LAST_OLD_;
   if (old && old.eventId && String(old.eventId) === String(item.eventId) && evSame_(old, item)) return item; // ما تغير شي يخص الكالندر
   try {
-    const cal = CalendarApp.getDefaultCalendar();
+    const cal = CAL_();
     let ev = liveEvent_(cal, item.eventId);
     if (col === 'appointments') {
       const client = String(item.client || '');
@@ -515,13 +527,13 @@ function withEvent_(col, item) {
 
 function deleteEvent_(id) {
   tomb_(id);
-  try { const ev = CalendarApp.getDefaultCalendar().getEventById(id); if (ev) ev.deleteEvent(); } catch (e) {}
+  try { const ev = CAL_().getEventById(id); if (ev) ev.deleteEvent(); } catch (e) {}
 }
 
 /** شغليها مرة وحدة من المحرر عشان قوقل يطلب الموافقة على الشيت والكالندر */
 function setup() {
   SpreadsheetApp.getActiveSpreadsheet().getName();
-  CalendarApp.getDefaultCalendar().getName();
+  CAL_().getName();
   setupPush();
 }
 
