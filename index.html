@@ -814,8 +814,8 @@ function showClient(id){
       ${c.phone?`<a class="btn wa" href="${waLink(c.phone,"")}" target="_blank">${I.wa} واتساب</a><a class="btn ghost" href="tel:${esc(c.phone)}">${I.phone} اتصال</a>`:""}
       ${c.location?`<a class="btn ghost" href="${esc(c.location)}" target="_blank">${I.pin} اللوكيشن</a>`:""}
     </div>
-    ${(safeImg(c.doorPhoto)||c.entry)?`<label class="f">بيتها</label><div class="card" style="padding:10px">
-      ${safeImg(c.doorPhoto)?`<img src="${esc(c.doorPhoto)}" alt="صورة الباب" style="width:100%;max-height:260px;object-fit:cover;border-radius:12px;display:block;cursor:zoom-in" onclick="zoomImg(this.src)">`:""}
+    ${(photosOf(c).length||c.entry)?`<label class="f">بيتها</label><div class="card" style="padding:10px">
+      ${photosOf(c).length?`<div style="display:grid;grid-template-columns:repeat(${photosOf(c).length>1?2:1},1fr);gap:8px">${photosOf(c).map(d => `<img src="${esc(d)}" alt="صورة المدخل" style="width:100%;height:${photosOf(c).length>1?150:260}px;object-fit:cover;border-radius:12px;display:block;cursor:zoom-in" onclick="zoomImg(this.src)">`).join("")}</div>`:""}
       ${c.entry?`<p class="meta" style="margin:8px 0 0">🚪 ${esc(c.entry)}</p>`:""}</div>`:""}
     ${c.phone?`<div style="margin-top:8px">${locAskBtn(c.phone, "soft block")}</div>`:""}
     ${(c.location||c.area)?`<button class="btn soft block" style="margin-top:8px" onclick="shareAddress('${jsq(c.id)}')">📤 أرسلي عنوانها (للمعالجة أو السواق)</button>`:""}
@@ -838,6 +838,23 @@ function showClient(id){
     <div class="btns"><button class="btn ghost" onclick="formClient('${jsq(c.id)}')">${I.edit} تعديل بياناتها</button></div>`);
 }
 
+const DOOR_KEYS = ["doorPhoto","doorPhoto2","doorPhoto3","doorPhoto4"];
+let DOOR = [];
+const photosOf = o => DOOR_KEYS.map(k => o && o[k]).filter(safeImg);
+const doorFields = () => Object.fromEntries(DOOR_KEYS.map((k,i) => [k, DOOR[i] || ""]));
+function doorGrid(){
+  if(!DOOR.length) return `<div class="meta">ما فيه صور.</div>`;
+  return `<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px">${DOOR.map((d,i) => `<div style="position:relative"><img src="${esc(d)}" alt="صورة ${i+1}" style="width:100%;height:130px;object-fit:cover;border-radius:12px;display:block;cursor:zoom-in" onclick="zoomImg(this.src)">
+    <button type="button" onclick="removeDoor(${i})" aria-label="شيلي الصورة" style="position:absolute;top:6px;left:6px;background:#fff;border:1px solid var(--line);border-radius:999px;width:30px;height:30px;font-size:15px;cursor:pointer">✕</button></div>`).join("")}</div>`;
+}
+function drawDoor(){ const p = document.getElementById("doorPrev"); if(p) p.innerHTML = doorGrid(); const l = document.getElementById("doorAddLbl"); if(l) l.style.display = DOOR.length >= 4 ? "none" : ""; }
+function removeDoor(i){ DOOR.splice(i, 1); drawDoor(); toast("انشالت ✓ لا تنسين «حفظ»"); }
+function doorBlock(o){
+  DOOR = photosOf(o);
+  return `<label class="f">صور باب البيت والمدخل (لين ٤ صور)</label>
+    <div id="doorPrev">${doorGrid()}</div>
+    <div class="btns" style="margin-top:6px"><label id="doorAddLbl" class="btn sm soft" style="cursor:pointer;${DOOR.length >= 4 ? "display:none" : ""}">📷 أضيفي صورة<input type="file" accept="image/*" multiple style="display:none" onchange="pickDoor(this)"></label></div>`;
+}
 const doorPrev = src => safeImg(src) ? `<img src="${esc(src)}" alt="صورة الباب" style="width:100%;max-height:200px;object-fit:cover;border-radius:12px;display:block">` : `<div class="meta">ما فيه صورة.</div>`;
 const safeImg = v => /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(String(v||""));
 function zoomImg(src){
@@ -849,9 +866,18 @@ function zoomImg(src){
   const x = document.createElement("button"); x.textContent = "✕ رجوع"; x.style.cssText = "position:absolute;top:calc(14px + env(safe-area-inset-top));right:16px;background:#fff;border:0;border-radius:999px;padding:8px 16px;font:inherit;font-size:15px";
   d.appendChild(i); d.appendChild(x); d.onclick = () => d.remove(); document.body.appendChild(d);
 }
-function setDoor(v){ const h = document.getElementById("c_door_photo"); if(h) h.value = v; const p = document.getElementById("doorPrev"); if(p) p.innerHTML = doorPrev(v); }
+function setDoor(v){ DOOR = v ? [v] : []; drawDoor(); }
 async function pickDoor(inp){
-  const f = inp.files && inp.files[0]; if(!f) return;
+  const files = Array.from(inp.files || []); if(!files.length) return;
+  let added = 0;
+  for(const f of files){
+    if(DOOR.length >= 4){ toast("الحد ٤ صور"); break; }
+    const out = await compressDoor(f); if(out){ DOOR.push(out); added++; }
+  }
+  inp.value = ""; drawDoor();
+  toast(added ? (added > 1 ? "انضافت " + AR(added) + " صور ✓" : "انضافت الصورة ✓") + " لا تنسين «حفظ»" : "ما قدرت أفتح الصورة");
+}
+async function compressDoor(f){
   try{
     const img = await new Promise((ok, no) => { const u = URL.createObjectURL(f); const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = u; });
     let w = 520, q = .62, out = "";
@@ -863,8 +889,8 @@ async function pickDoor(inp){
       if(out.length < 44000) break;
       w = Math.round(w * .85); q = Math.max(.4, q - .05);
     }
-    setDoor(out); toast("انضافت الصورة ✓ لا تنسين «حفظ»");
-  }catch(e){ toast("ما قدرت أفتح الصورة"); }
+    return out;
+  }catch(e){ return ""; }
 }
 function openMap(){
   let u = val("c_loc"); const area = val("a_area") || val("c_area");
@@ -886,15 +912,22 @@ function shareInfAddress(id){
   shareAddrText({...l, name: x.name});
 }
 function shareInfFromForm(){
-  const l = {name: val("f_name"), area: val("c_area"), door: val("c_door"), location: val("c_loc"), entry: val("c_entry")};
+  const l = {name: val("f_name"), area: val("c_area"), door: val("c_door"), location: val("c_loc"), entry: val("c_entry"), ...doorFields()};
   if(!l.area && !l.location && !l.door) return toast("اكتبي الحي أو الصقي رابط اللوكيشن أول");
   shareAddrText(l);
 }
 function shareAddress(id){
   const c = DB.clients.find(x => x.id === id); if(!c) return; shareAddrText(c);
 }
-function shareAddrText(c){
+async function shareAddrText(c){
   const t = ["📍 عنوان " + c.name, c.area ? "الحي: " + c.area : "", c.door ? "الباب / الشقة: " + c.door : "", c.entry ? "المدخل: " + c.entry : "", c.location || ""].filter(Boolean).join("\n");
+  const pics = photosOf(c);
+  if(pics.length && navigator.canShare){
+    try{
+      const files = await Promise.all(pics.map(async (d, i) => new File([await (await fetch(d)).blob()], "صورة المدخل " + AR(i+1) + ".jpg", {type: "image/jpeg"})));
+      if(navigator.canShare({files})){ try{ await copy(t); }catch(e){} await navigator.share({files, text: t}); return; }
+    }catch(e){ if(e && e.name === "AbortError") return; }
+  }
   window.open(waLink("", t), "_blank");
 }
 function tplText(cid, mid){
@@ -1712,11 +1745,7 @@ function formAppt(id, clientId, preset){
     <div class="btns" style="margin-top:6px"><button class="btn sm soft" onclick="openMap()">🗺️ افتحيه بقوقل ماب</button>
       <button class="btn sm ghost" onclick="locHere()">📍 أنا عندها الحين؟ خذي موقعي</button></div>
     ${T("c_entry","وصف المدخل", (c0 && c0.entry) || "", "مثلًا: فيلا بيضاء، الباب الجانبي، الدور الثاني")}
-    <label class="f">صورة باب البيت</label>
-    <div id="doorPrev">${doorPrev((c0 && c0.doorPhoto) || "")}</div>
-    <input type="hidden" id="c_door_photo" value="${esc((c0 && c0.doorPhoto) || "")}">
-    <div class="btns" style="margin-top:6px"><label class="btn sm soft" style="cursor:pointer">📷 ${(c0 && c0.doorPhoto)?"غيّري الصورة":"أضيفي صورة"}<input type="file" accept="image/*" style="display:none" onchange="pickDoor(this)"></label>
-      <button class="btn sm ghost" onclick="setDoor('')">شيلي الصورة</button></div>
+    ${doorBlock(c0)}
     ${T("c_health","صحتها وحساسية", (c0 && c0.health) || "", "مثلًا: حامل، حساسية من زيت")}
     <div class="meta">العنوان والصورة والصحة تنحفظ بملفها، وتطلع لك بكل مواعيدها الجاية.</div>
     ${T("a_notes","ملاحظات الموعد", a.notes||"", "مثلًا: بيرثداي، تحب ضغط خفيف")}
@@ -1755,7 +1784,7 @@ function savePostpone(id){
 function fillApptClient(name){
   const c = DB.clients.find(x => x.name === String(name).trim()); if(!c) return;
   [["a_phone","phone"],["a_area","area"],["c_door","door"],["c_loc","location"],["c_entry","entry"],["c_health","health"]].forEach(([el,k]) => { const e = document.getElementById(el); if(e && !e.value && c[k]) e.value = c[k]; });
-  if(c.doorPhoto && !val("c_door_photo")) setDoor(c.doorPhoto);
+  if(!DOOR.length && photosOf(c).length){ DOOR = photosOf(c); drawDoor(); }
 }
 function bookingMsg(name, service, date, time){
   service = svcFull(service);
@@ -1772,11 +1801,11 @@ function sendBookingMsg(){
 function saveAppt(id){
   const name = val("a_client"); if(!name){ toast("اكتبي اسم العميلة"); return; }
   let c = DB.clients.find(x => x.name === name);
-  const home = {door:val("c_door"), location:val("c_loc"), entry:val("c_entry"), doorPhoto:val("c_door_photo"), health:val("c_health")};
+  const home = {door:val("c_door"), location:val("c_loc"), entry:val("c_entry"), ...doorFields(), health:val("c_health")};
   if(!c){ c = {id:uid(), name, phone:val("a_phone"), area:val("a_area"), notes:"", feedback:"", birthday:"", ...home}; upsert("clients", c); }
   else{
     const n = {...c, phone:c.phone||val("a_phone"), area:c.area||val("a_area"), ...home};
-    if(["phone","area","door","location","entry","doorPhoto","health"].some(k => String(n[k]||"") !== String(c[k]||""))){ c = n; upsert("clients", c); }
+    if(["phone","area","door","location","entry","health",...DOOR_KEYS].some(k => String(n[k]||"") !== String(c[k]||""))){ c = n; upsert("clients", c); }
   }
   const old = DB.appointments.find(x => x.id === id) || (pendingEventId ? {eventId: pendingEventId} : {});
   upsert("appointments", {...old, id: id || uid(), client:name, clientId:c.id, date:val("a_date"), time:val("a_time"), service:val("a_service"),
@@ -1810,11 +1839,7 @@ function formClient(id){
     <div class="btns" style="margin-top:6px"><button class="btn sm soft" onclick="openMap()">🗺️ افتحيه بقوقل ماب</button>
       <button class="btn sm ghost" onclick="locHere()">📍 أنا عندها الحين؟ خذي موقعي</button></div>
     ${T("c_entry","وصف المدخل",c.entry||"","مثلًا: فيلا بيضاء، الباب الجانبي، الدور الثاني، مواقف قدام البيت")}
-    <label class="f">صورة باب البيت</label>
-    <div id="doorPrev">${doorPrev(c.doorPhoto||"")}</div>
-    <input type="hidden" id="c_door_photo" value="${esc(c.doorPhoto||"")}">
-    <div class="btns" style="margin-top:6px"><label class="btn sm soft" style="cursor:pointer">📷 ${c.doorPhoto?"غيّري الصورة":"أضيفي صورة"}<input type="file" accept="image/*" style="display:none" onchange="pickDoor(this)"></label>
-      <button class="btn sm ghost" onclick="setDoor('')">شيلي الصورة</button></div>
+    ${doorBlock(c)}
     ${F("c_bd","يوم ميلادها",c.birthday||"","date")}
     ${T("c_health","صحتها وحساسية",c.health||"","مثلًا: حامل، ضغط، حساسية من زيت أو مكوّن")}
     ${T("c_pref","تفضيلاتها",c.pref||"","مثلًا: ضغط خفيف، تحب ريحة اللافندر، شكل الأظافر لوز")}
@@ -1827,7 +1852,7 @@ function saveClient(id){
   const name = val("c_name"); if(!name){ toast("اكتبي الاسم"); return; }
   upsert("clients", {...(DB.clients.find(x => x.id === id)||{}), id: id || uid(), name, phone:val("c_phone"), area:val("c_area"), door:val("c_door"),
     location:val("c_loc"), birthday:val("c_bd"), notes:val("c_notes"), feedback:val("c_fb"),
-    entry:val("c_entry"), doorPhoto:val("c_door_photo"), health:val("c_health"), pref:val("c_pref"), source:val("c_source")});
+    entry:val("c_entry"), ...doorFields(), health:val("c_health"), pref:val("c_pref"), source:val("c_source")});
   closeSheet(); toast("انحفظ ✓");
 }
 function formService(s){
@@ -1924,11 +1949,7 @@ function formInf(id){
     <div class="btns" style="margin-top:6px"><button class="btn sm soft" onclick="openMap()">🗺️ افتحيه بقوقل ماب</button>
       <button class="btn sm ghost" onclick="locHere()">📍 أنا عندها الحين؟ خذي موقعي</button></div>
     ${T("c_entry","وصف المدخل",l.entry||"","مثلًا: فيلا بيضاء، الباب الجانبي، الدور الثاني، مواقف قدام البيت")}
-    <label class="f">صورة باب البيت</label>
-    <div id="doorPrev">${doorPrev(l.doorPhoto||"")}</div>
-    <input type="hidden" id="c_door_photo" value="${esc(l.doorPhoto||"")}">
-    <div class="btns" style="margin-top:6px"><label class="btn sm soft" style="cursor:pointer">📷 ${l.doorPhoto?"غيّري الصورة":"أضيفي صورة"}<input type="file" accept="image/*" style="display:none" onchange="pickDoor(this)"></label>
-      <button class="btn sm ghost" onclick="setDoor('')">شيلي الصورة</button></div>
+    ${doorBlock(l)}
     <button class="btn soft block" style="margin-top:10px" onclick="shareInfFromForm()">📤 أرسلي عنوانها (للمعالجة أو السواق)</button>`; })()}
     ${T("f_notes","ملاحظات",x.notes||"")}
     <div class="meta" style="margin-top:6px">الحالة تنحسب تلقائي من الموعد والنشر، مثل الشيت.</div>
@@ -1962,7 +1983,7 @@ function saveInf(id, quiet){
   { const st = infStatus(n); if(st !== "cancel") n.status = INF_ST.find(s => s[0] === st)[2]; }
   upsert("influencers", n);
   if(!quiet) infApptFromForm(n);
-  { const l = {area:val("c_area"), door:val("c_door"), location:val("c_loc"), entry:val("c_entry"), doorPhoto:val("c_door_photo")}, cur = infLoc(n.id);
+  { const l = {area:val("c_area"), door:val("c_door"), location:val("c_loc"), entry:val("c_entry"), ...doorFields()}, cur = infLoc(n.id);
     if(cur || Object.values(l).some(Boolean)) upsert("infloc", {...(cur||{}), id: n.id, name: n.name, ...l});
     if(l.area) DB.appointments.filter(a => a.infId === n.id && !a.area).forEach(a => upsert("appointments", {...a, area: l.area}, ["area"])); }
   closeSheet(); if(!quiet) toast("انحفظ ✓");
@@ -2022,7 +2043,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-09n";
+const BUILD = "2026-12-10a";
 let lastVerCheck = 0, newBuild = "";
 async function hardRefresh(){
   const b = $("#refbtn"); if(b.classList.contains("spin")) return; b.classList.add("spin");
