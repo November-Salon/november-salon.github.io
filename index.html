@@ -795,6 +795,7 @@ function showAppt(id){
     <div class="progress" style="margin-top:12px"><i style="width:${done/STEPS.length*100}%"></i></div>
     ${nextStepBox(a, phone)}
     <div class="btns" style="margin-top:10px">${phone ? `<button class="btn soft" style="flex:2" onclick="apptMsgs('${jsq(a.id)}')">رسائلها</button><a class="btn ghost" href="${waLink(phone,"")}" target="_blank">${I.wa} محادثتها</a>` : ""}</div>
+    ${apptMapsUrl(a) ? `<div class="btns" style="margin-top:8px">${mapsBtn(apptMapsUrl(a))}</div>` : ""}
     <details class="fsec opt"><summary class="fsh">كل الخطوات <span class="tag">${AR(done)} من ${AR(STEPS.length)}</span></summary>${stepsHtml(a, phone)}</details>
     <div class="btns" style="margin-top:14px"><button class="btn ghost" onclick="formAppt('${jsq(a.id)}')">${I.edit} تعديل</button>
     <button class="btn ghost" onclick="apptMore('${jsq(a.id)}')">المزيد ⋯</button>
@@ -947,7 +948,7 @@ function showClient(id){
       ${(c.area||c.door) ? `<div>${esc(c.area||"")}${c.door ? " · بيت " + esc(c.door) : ""}</div>` : `<div class="meta">ما فيه عنوان.</div>`}
       ${c.entry ? `<div class="meta">${esc(c.entry)}</div>` : ""}
       ${ph.length ? `<div style="display:grid;grid-template-columns:repeat(${ph.length>1?2:1},1fr);gap:8px;margin-top:8px">${ph.map(d => `<img src="${esc(d)}" alt="صورة المدخل" style="width:100%;height:${ph.length>1?130:220}px;object-fit:cover;border-radius:12px;display:block;cursor:zoom-in" onclick="zoomImg(this.src)">`).join("")}</div>` : ""}
-      <div class="btns" style="margin-top:8px">${c.location ? `<a class="btn sm ghost" href="${esc(c.location)}" target="_blank">اللوكيشن</a>` : ""}
+      <div class="btns" style="margin-top:8px">${mapsBtn(mapsUrl(c), "sm ghost")}
         ${(c.location||c.area) ? `<button class="btn sm ghost" onclick="shareAddress('${jsq(c.id)}')">أرسلي عنوانها</button>` : ""}</div></div>
     <div class="box2"><h3>مواعيدها <span class="meta">${AR(appts.length)}</span></h3>
       ${appts.length ? `<div style="margin:0 -2px">${appts.map(a => `<div class="lrow" onclick="showAppt('${jsq(a.id)}')"><div class="grow"><b>${a.date ? niceDate(a.date) : a.cancelled ? (a.cKind==="postponed" ? "مؤجلة" : "ملغية") : "بدون موعد بعد"}${a.time ? " · " + niceTime(a.time) : ""}</b><div class="sb">${esc(svcFull(a.service||""))}</div></div><span class="tag ${stepsDone(a)===STEPS.length?"ok":""}">${AR(stepsDone(a))}/${AR(STEPS.length)}</span></div>`).join("")}</div>` : `<div class="meta">ما فيه مواعيد.</div>`}
@@ -1030,6 +1031,17 @@ function locHere(){
   }, () => toast("ما قدرت آخذ الموقع، تأكدي إنك سامحة للتطبيق"), {enableHighAccuracy:true, timeout:15000});
 }
 const infLoc = id => DB.infloc.find(r => r.id === id) || null;
+function mapsUrl(l){
+  if(!l) return ""; const u = String(l.location||"").trim();
+  if(/^https?:\/\//.test(u)) return u;
+  const q = [u, l.area ? "حي " + l.area : "", (u || l.area) ? "الرياض" : ""].filter(Boolean).join(" ");
+  return q ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q) : "";
+}
+function apptMapsUrl(a){
+  const c = DB.clients.find(x => x.id === a.clientId);
+  return mapsUrl(a.infId && infLoc(a.infId) ? infLoc(a.infId) : null) || mapsUrl(c) || mapsUrl({area: a.area});
+}
+const mapsBtn = (u, cls) => u ? `<a class="btn ${cls||"ghost"}" href="${esc(u)}" target="_blank" rel="noopener">افتحي في قوقل ماب</a>` : "";
 function shareInfAddress(id){
   const x = DB.influencers.find(i => i.id === id), l = infLoc(id); if(!x || !l) return toast("ما فيه عنوان محفوظ");
   shareAddrText({...l, name: x.name});
@@ -1688,7 +1700,7 @@ function showInf(id){
       <div>${ap && ap.date ? niceDate(ap.date) + (ap.time ? " · " + niceTime(ap.time) : "") : "ما تحدد"}</div>${x.service ? `<div class="meta">${esc(x.service)}</div>` : ""}
       ${st!=="cancel"&&st!=="posted" ? `<button class="btn soft block" style="margin-top:8px" onclick="quickInfAppt('${jsq(x.id)}')">${ap ? "تعديل موعدها" : "حددي موعد"}</button>` : ""}</div>
     <div class="box2"><h3>عنوانها</h3>${loc ? `<div>${esc(loc.area||"")}${loc.door ? " · بيت " + esc(loc.door) : ""}</div>
-      <button class="btn sm ghost" style="margin-top:8px" onclick="shareInfAddress('${jsq(x.id)}')">أرسلي عنوانها</button>` : `<div class="meta">ما فيه عنوان. عدليه من «تعديل».</div>`}</div>
+      <div class="btns" style="margin-top:8px">${mapsBtn(mapsUrl(loc), "sm ghost")}<button class="btn sm ghost" onclick="shareInfAddress('${jsq(x.id)}')">أرسلي عنوانها</button></div>` : `<div class="meta">ما فيه عنوان. عدليه من «تعديل».</div>`}</div>
     <div class="box2"><h3>بعد الخدمة</h3>
       <button class="btn ${infPhotos(x.id) ? "" : "ghost"} block" onclick="toggleInfPhotos('${jsq(x.id)}')">${infPhotos(x.id) ? CHECK + " أرسلت الصور" : "أرسلت الصور؟"}</button>
       ${st==="done"||st==="booked" ? `<button class="btn block" style="margin-top:8px" onclick="infPosted('${jsq(x.id)}')">${CHECK} نشرت</button>` : ""}</div>
@@ -2228,7 +2240,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-10k";
+const BUILD = "2026-12-10l";
 let lastVerCheck = 0, newBuild = "";
 async function hardRefresh(){
   const b = $("#refbtn"); if(b.classList.contains("spin")) return; b.classList.add("spin");
