@@ -9,14 +9,15 @@
  * - بعد اللصق شغّلي setup مرة وحدة (تجهز الإشعارات والصلاحيات)، وبعدين Deploy ← Manage deployments ← New version.
  */
 
-/* تقويم نوفمبر: تقويم صاحب الشيت (أو Script property اسمها CAL_ID). المواعيد تروح له دايم، حتى لو الكود انشر من حساب ثاني */
+/* تقويم نوفمبر: التقويم اللي اسمه «November Appointment» (أو Script property اسمها CAL_ID، أو تقويم صاحب الشيت). المواعيد تروح له دايم، حتى لو الكود انشر من حساب ثاني */
 let CAL_CACHE_ = null;
 function CAL_() {
   if (CAL_CACHE_) return CAL_CACHE_;
   try {
-    let id = PropertiesService.getScriptProperties().getProperty('CAL_ID');
-    if (!id) { const o = SpreadsheetApp.getActiveSpreadsheet().getOwner(); id = o ? o.getEmail() : ''; }
+    const id = PropertiesService.getScriptProperties().getProperty('CAL_ID');
     if (id) CAL_CACHE_ = CalendarApp.getCalendarById(id);
+    if (!CAL_CACHE_) { const byName = CalendarApp.getCalendarsByName('November Appointment'); if (byName && byName.length) CAL_CACHE_ = byName[0]; }
+    if (!CAL_CACHE_) { const o = SpreadsheetApp.getActiveSpreadsheet().getOwner(); if (o) CAL_CACHE_ = CalendarApp.getCalendarById(o.getEmail()); }
   } catch (e) { CAL_CACHE_ = null; }
   if (!CAL_CACHE_) CAL_CACHE_ = CalendarApp.getDefaultCalendar();
   return CAL_CACHE_;
