@@ -1528,7 +1528,10 @@ function giftLocAsk(name, gid){
   const ph = val("gl_phone").trim(); if(!phoneIntl(ph)) return toast("اكتبي رقم جوالها صح");
   saveGiftClient(name, ph); window.open(waLink(ph, locAskText()), "_blank"); setTimeout(() => showGift(gid), 400);
 }
-function giftPhone(name){ const c = DB.clients.find(x => x.name === String(name||"").trim()); return c && c.phone ? String(c.phone) : ""; }
+function giftPhone(name){
+  const n = String(name||"").trim(); let c = DB.clients.find(x => x.name === n);
+  if(!c){ const m = n.match(/^(بنت|ولد|أخت|اخت|أم|ام)\s+(.+)$/); if(m) c = DB.clients.find(x => x.name === m[2].trim()); }
+  return c && c.phone ? String(c.phone) : ""; }
 function giftWa(who, noText){
   if(!SAMPLE) return; const g = SAMPLE.g;
   let ph = giftPhone(who === "from" ? g.from : g.to).replace(/\D/g, "");
@@ -2225,7 +2228,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-10j";
+const BUILD = "2026-12-10k";
 let lastVerCheck = 0, newBuild = "";
 async function hardRefresh(){
   const b = $("#refbtn"); if(b.classList.contains("spin")) return; b.classList.add("spin");
