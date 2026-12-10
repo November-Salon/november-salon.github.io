@@ -1116,10 +1116,14 @@ const cliGifts = () => DB.gifts.filter(g => !isInfGift(g));
 function vGiftsBody(q){
   const GL = cliGifts(), done = sub.gifts === "done";
   const isDoneG = g => ["used","expired"].includes(giftState(g));
-  let list = GL.filter(g => done ? isDoneG(g) : !isDoneG(g));
+  const src = sub.gsrc === "client" ? "client" : "november";
+  const tabG = GL.filter(g => done ? isDoneG(g) : !isDoneG(g));
+  let list = tabG.filter(g => (g._src === "client" ? "client" : "november") === src);
   if(q) list = list.filter(g => [g.to, g.from, g.no, giftPhone(g.to), giftPhone(g.from)].join(" ").includes(q));
   const nAct = GL.filter(g => !isDoneG(g)).length, nDone = GL.length - nAct;
+  const nN = tabG.filter(g => g._src !== "client").length, nC = tabG.length - nN;
   let h = seg("gifts", [["active","الحالية " + AR(nAct)],["done","خلصت " + AR(nDone)]]);
+  h += seg("gsrc", [["november","من نوفمبر " + AR(nN)],["client","من عميلات " + AR(nC)]]);
   const grp = (title, arr, note) => arr.length ? `<div class="dayh"><b>${title}</b><span class="meta">${AR(arr.length)}</span></div>${note ? `<div class="meta" style="margin:-4px 2px 4px">${note}</div>` : ""}${arr.map(giftCard).join("")}` : "";
   const byExp = (a,b) => String(giftExp(a)).localeCompare(String(giftExp(b))), bySent = (a,b) => String(b.used||b.sent).localeCompare(String(a.used||a.sent));
   if(done){
@@ -2221,7 +2225,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-10i";
+const BUILD = "2026-12-10j";
 let lastVerCheck = 0, newBuild = "";
 async function hardRefresh(){
   const b = $("#refbtn"); if(b.classList.contains("spin")) return; b.classList.add("spin");
