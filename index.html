@@ -1639,21 +1639,32 @@ function infStatus(x){
   if(!x.date) return (o ? o : String(x.status||"")) === "بانتظار الرد" ? "reply" : "wait";
   return x.date <= today() ? "done" : "booked";
 }
+function infCard(x){
+  const st = infStatus(x), ap = infAppt(x.id);
+  const lab = st === "cancel" ? "تكنسلت / رفضت" : (INF_ST.find(s => s[0] === st) || ["",""])[1];
+  return `<div class="box2 clickable" style="padding:10px 14px;margin:8px 0" onclick="showInf('${jsq(x.id)}')"><div class="row between" style="gap:10px">
+    <div class="grow"><div style="font-weight:700;font-size:17px;color:var(--violet)">${esc(x.name)}</div>
+    <div class="meta"><bdi>${esc(x.code||"")}</bdi>${ap && ap.date ? " · موعدها " + shortDate(ap.date) + (ap.time ? " " + niceTime(ap.time) : "") : ""}</div></div>
+    <span class="tag ${st==="posted"?"ok":st==="cancel"?"warn":st==="booked"||st==="done"?"gold":""}">${esc(lab)}</span></div></div>`;
+}
 function vInfluencers(){
-  const f = sub.influencers;
+  const f = ["active","done","gifts"].includes(sub.influencers) ? sub.influencers : "active";
   const all = DB.influencers.slice().sort((a,b) => String(b.code).localeCompare(String(a.code), "en", {numeric:true}));
-  const counts = Object.fromEntries([...INF_ST, ["cancel"]].map(([v]) => [v, all.filter(x => infStatus(x) === v).length]));
-  const list = f === "all" ? all : all.filter(x => infStatus(x) === f);
+  const isDoneI = x => ["posted","cancel"].includes(infStatus(x));
   const ig = DB.gifts.filter(isInfGift).sort((a,b) => String(a.no).localeCompare(String(b.no), "en", {numeric:true}));
+  const act = all.filter(x => !isDoneI(x)), fin = all.filter(isDoneI);
   let h = head("المشاهير", AR(all.length) + " مشهورة");
-  h += seg("influencers", [["all","الكل"], ...INF_ST.map(([v,l]) => [v, l + " " + AR(counts[v])]), ["cancel", "تكنسلت / رفضت " + AR(counts.cancel)], ["gifts", "🎁 قيفت كارد " + AR(ig.length)]]);
+  h += seg("influencers", [["active","الحالية " + AR(act.length)],["done","خلصت " + AR(fin.length)],["gifts","قيفت كارد " + AR(ig.length)]]);
   if(f === "gifts") return h + (ig.map(giftCard).join("") || `<div class="empty">ما فيه قيفت كارد للمشاهير.</div>`);
-  h += list.length ? `<div class="box2" style="padding:2px 14px">${list.map(x => {
-    const st = infStatus(x), lab = st === "cancel" ? "تكنسلت / رفضت" : (INF_ST.find(s => s[0] === st) || ["",""])[1];
-    const ap = infAppt(x.id);
-    return `<div class="lrow" onclick="showInf('${jsq(x.id)}')"><div class="grow"><div class="nm">${esc(x.name)}</div>
-      <div class="sb">${ap && ap.date ? "موعدها " + shortDate(ap.date) : esc(x.code||"")}</div></div><span class="tag ${st==="posted"?"ok":st==="cancel"?"warn":""}">${esc(lab)}</span></div>`;
-  }).join("")}</div>` : `<div class="empty">${all.length ? "ما فيه أحد بهالحالة." : "اضغطي + وأضيفي أول مشهورة."}</div>`;
+  const grp = (title, arr, note) => arr.length ? `<div class="dayh"><b>${title}</b><span class="meta">${AR(arr.length)}</span></div>${note ? `<div class="meta" style="margin:-4px 2px 4px">${note}</div>` : ""}${arr.map(infCard).join("")}` : "";
+  const by = v => all.filter(x => infStatus(x) === v);
+  const byDate = arr => arr.sort((a,b) => String((infAppt(a.id)||{}).date||"9").localeCompare(String((infAppt(b.id)||{}).date||"9")));
+  if(f === "done") h += grp("نشرت", by("posted")) + grp("تكنسلت / رفضت", by("cancel"));
+  else h += grp("موعدها محدد", byDate(by("booked")), "جهزي لها ولا تنسين الخطوات")
+    + grp("بانتظار النشر", by("done"), "خلصت الخدمة، ذكريها تنشر وترسل الصور")
+    + grp("وافقت، بانتظار موعد", by("wait"), "كلميها ونحدد يوم ووقت")
+    + grp("بانتظار الرد", by("reply"), "أرسلنا لها وما ردت للحين");
+  if(!(f === "done" ? fin : act).length) h += `<div class="empty">${all.length ? "ما فيه." : "اضغطي + وأضيفي أول مشهورة."}</div>`;
   return h;
 }
 function showInf(id){
@@ -2210,7 +2221,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-10h";
+const BUILD = "2026-12-10i";
 let lastVerCheck = 0, newBuild = "";
 async function hardRefresh(){
   const b = $("#refbtn"); if(b.classList.contains("spin")) return; b.classList.add("spin");
