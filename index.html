@@ -541,8 +541,6 @@ function vToday(){
   let h = head(DAYS[d.getDay()], AR(d.getDate()) + " " + MONTHS[d.getMonth()] + " " + AR(d.getFullYear()),
     `<button class="iconbtn" onclick="formSettings()" aria-label="الإعدادات">${I.gear}</button>`);
   if(d.getDay() === 0) h += `<div class="banner">اليوم الأحد، إجازة 🤍</div>`;
-  if(!store.get("nov_guide_hide", false)) h += `<div class="card beige"><div class="row between"><b>الشكل الجديد للتطبيق</b><button class="btn sm ghost" onclick="store.set('nov_guide_hide',true);render()" aria-label="اخفي">✕</button></div>
-    <div class="meta">ملف يشرح وش تغير، أرسليه لرهف أو احفظيه</div><button class="btn wa block" style="margin-top:8px" onclick="shareGuide()">${I.wa} أرسلي الملف</button></div>`;
   if(apiUrl() && isStandalone() && pushOK() && !pushOn() && store.get("nov_push_srv", false) && !store.get("nov_push_hide", false)) h += `<div class="card beige clickable" onclick="enablePush()"><div class="row between"><b>🔔 فعّلي الإشعارات على هالجوال</b><button class="btn sm ghost" onclick="event.stopPropagation();store.set('nov_push_hide',true);render()">✕</button></div><div class="meta">توصلك المهام والمواعيد والناقص حتى والتطبيق مقفل</div></div>`;
   soon.forEach(o => { const n = daysUntil(o.date); h += `<div class="banner">🗓 ${esc(o.name)} ${n===0?"اليوم":"بعد "+AR(n)+" يوم"}. ${esc(o.note||"")}</div>`; });
   const genOpen = DB.tasks.filter(x => isGen(x) && !isDone(x.done)).length;
@@ -2199,17 +2197,8 @@ function pushCard(){
     <div class="meta">${pushOn() ? "شغالة على هالجوال ✓ يوصلك: ملخص مهام اليوم الساعة ١ الظهر، لوكيشن ناقص قبل الموعد، رسالة التقييم بعد الموعد، وتأكيد مواعيد بكرة الساعة ٩ الليل." : "فعّليها على كل جوال (رنا ورهف) عشان توصلكم المهام والمواعيد."}</div>
     <div class="btns">${pushOn() ? `<button class="btn sm soft" onclick="testPush()">جربي إشعار</button>` : `<button class="btn sm" onclick="enablePush()">🔔 فعّلي الإشعارات على هالجوال</button>`}</div></div>`;
 }
-async function shareGuide(){
-  try{
-    const b = await (await fetch("app-guide.pdf?v=" + BUILD)).blob();
-    const f = new File([b], "تطبيق نوفمبر قبل وبعد.pdf", {type: "application/pdf"});
-    if(navigator.canShare && navigator.canShare({files:[f]})) await navigator.share({files:[f]});
-    else { const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); }
-  }catch(e){ if(e && e.name !== "AbortError") toast("ما قدرت أفتح الملف، جربي مرة ثانية"); }
-}
 function formSettings(){
   openSheet(`<h2>الإعدادات</h2>
-    <button class="btn wa block" style="margin:8px 0" onclick="shareGuide()">${I.wa} أرسلي ملف «قبل وبعد» (شرح الشكل الجديد)</button>
     <div class="meta">${apiUrl() ? "التطبيق مربوط بقوقل شيت ✓" : "التطبيق للحين مو مربوط بقوقل شيت."}</div>
     ${API_URL ? "" : F("set_api","رابط قوقل شيت (من خطوات الربط)", apiUrl(), "url", "https://script.google.com/macros/s/.../exec")}
     ${API_URL ? "" : `<button class="btn soft block" style="margin-top:8px" onclick="navigator.clipboard.readText().then(t=>{$('#set_api').value=t.trim();}).catch(()=>toast('اضغطي مطولاً على الخانة واختاري لصق'))">📋 الصقي الرابط</button>`}
@@ -2221,7 +2210,7 @@ function formSettings(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-10f";
+const BUILD = "2026-12-10g";
 let lastVerCheck = 0, newBuild = "";
 async function hardRefresh(){
   const b = $("#refbtn"); if(b.classList.contains("spin")) return; b.classList.add("spin");
