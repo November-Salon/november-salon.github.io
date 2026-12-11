@@ -302,7 +302,7 @@ occasions: [
  ["2027-11-26","الجمعة البيضاء","عروض نوفمبر"]
 ].map(([date,name,note],i)=>({id:"occ-"+i,date,name,note})),
 
-appointments:[], clients:[], content:[], ideas:[], influencers:[], gifts:[], infmedia:[], giftmeta:[], infloc:[], infstate:[]
+appointments:[], clients:[], content:[], ideas:[], influencers:[], gifts:[], infmedia:[], giftmeta:[], infloc:[], infstate:[], repset:[]
 };
 
 /* ---------- المخزن والمزامنة ---------- */
@@ -664,6 +664,7 @@ function toggleDone(col, id){ const x = DB[col].find(i => i.id === id); if(!x) r
 function resetChecks(col){ DB[col].filter(x => isDone(x.done)).forEach(x => upsert(col, {...x, done:"false"})); toast("تم ✓"); }
 function toggleStep(id, k){
   const a = DB.appointments.find(x => x.id === id); if(!a) return;
+  if(k === "s_closed" && !a[k]) return closeForm(id);
   const n = {...a, [k]: a[k] ? "" : today()};
   n.done = stepsDone(n) === STEPS.length ? "true" : "false";
   upsert("appointments", n, [k]); if(navigator.vibrate) navigator.vibrate(10);
@@ -796,6 +797,7 @@ function showAppt(id){
     ${nextStepBox(a, phone)}
     <div class="btns" style="margin-top:10px">${phone ? `<button class="btn soft" style="flex:2" onclick="apptMsgs('${jsq(a.id)}')">رسائلها</button><a class="btn ghost" href="${waLink(phone,"")}" target="_blank">${I.wa} محادثتها</a>` : ""}</div>
     ${apptMapsUrl(a) ? `<div class="btns" style="margin-top:8px">${mapsBtn(apptMapsUrl(a))}</div>` : ""}
+    ${a.r_status ? `<div class="box2" style="margin-top:10px;cursor:pointer" onclick="closeForm('${jsq(a.id)}')"><div class="row between"><b>بيانات القفل</b><span class="meta">تعديل</span></div><div class="meta">${esc([a.r_status, a.r_ther, a.r_type, a.r_paid ? a.r_paid + " ريال" : "", a.r_pay, a.r_add].filter(Boolean).join(" · "))}</div></div>` : ""}
     <details class="fsec opt"><summary class="fsh">كل الخطوات <span class="tag">${AR(done)} من ${AR(STEPS.length)}</span></summary>${stepsHtml(a, phone)}</details>
     <div class="btns" style="margin-top:14px"><button class="btn ghost" onclick="formAppt('${jsq(a.id)}')">${I.edit} تعديل</button>
     <button class="btn ghost" onclick="apptMore('${jsq(a.id)}')">المزيد ⋯</button>
@@ -2229,6 +2231,7 @@ function pushCard(){
 }
 function formSettings(){
   openSheet(`<h2>الإعدادات</h2>
+    <button class="btn soft block" style="margin:6px 0 10px" onclick="openReport()">التقرير الشهري</button>
     <div class="meta">${apiUrl() ? "التطبيق مربوط بقوقل شيت ✓" : "التطبيق للحين مو مربوط بقوقل شيت."}</div>
     ${API_URL ? "" : F("set_api","رابط قوقل شيت (من خطوات الربط)", apiUrl(), "url", "https://script.google.com/macros/s/.../exec")}
     ${API_URL ? "" : `<button class="btn soft block" style="margin-top:8px" onclick="navigator.clipboard.readText().then(t=>{$('#set_api').value=t.trim();}).catch(()=>toast('اضغطي مطولاً على الخانة واختاري لصق'))">📋 الصقي الرابط</button>`}
@@ -2237,10 +2240,268 @@ function formSettings(){
     ${apiUrl() ? pushCard() : ""}`);
 }
 
+/* ---------- التقرير الشهري (رهف ورنا بس) ---------- */
+/* الأرقام (رواتب، تكاليف، عمولات) تنحفظ في تبويب مخفي repset في قوقل شيت، مو في الكود */
+const THER = [["g","جيجي","Gigi"],["a","آني","Annie"]];
+const R_STATUS = ["تم","إلغاء من العميلة","لم تحضر","إلغاء منا"];
+const R_TYPES = ["عادي","أهل","مشهورة","قيفت كارد مهداة من عميلة","هدية من نوفمبر"];
+const R_PAY = ["بطاقة (فريشا)","كاش","تحويل"];
+const R_ADDS = [["polish","طلاء",15],["french","فرنش",20],["ext","تركيب",45],["ready","تطبيق أظافر جاهزة",20],["zone15","مساج منطقة ١٥ د",15],["zone30","مساج منطقة ٣٠ د",30]];
+const REP_FIELDS = [
+  ["تكاليف جيجي (بالشهر)", [["sal_g","الراتب"],["lic_g","رخصة العمل"],["iqama_g","الإقامة"],["gosi_g","التأمينات الاجتماعية"],["med_g","التأمين الطبي"],["tools_g","استهلاك أدوات قسمها"]]],
+  ["تكاليف آني (بالشهر)", [["sal_a","الراتب"],["lic_a","رخصة العمل"],["iqama_a","الإقامة"],["gosi_a","التأمينات الاجتماعية"],["med_a","التأمين الطبي"],["tools_a","استهلاك أدوات قسمها"]]],
+  ["التكاليف المشتركة (تنقسم نص بنص)", [["housing","السكن والكهرباء والمويا والإصلاحات"],["rana_ins","تأمينات رنا وتأمينها الصحي"],["fresha","فريشا"],["gov","قوى + مدد + أبشر أعمال"],["tools_sh","استهلاك أدوات مشتركة"],["rana_sal","راتب رنا"]]],
+  ["ثوابت", [["petrol","البنزين لكل زيارة"],["delivery","رسوم التوصيل لكل زيارة"],["card_pct","رسوم البطاقة ٪"],["card_fix","رسوم البطاقة الثابتة (ريال)"],["card_vat","ضريبة رسوم البطاقة ٪"],["breakeven","نقطة التعادل (زيارات بالشهر)"],["target_rev","تارقت الإيراد الشهري"]]],
+  ["العمولة", [["com_pct","النسبة ٪ (للعرض)"],["com_g","مستويات جيجي (دخل:مكافأة، بينها فاصلة)"],["com_a","مستويات آني (دخل:مكافأة، بينها فاصلة)"]]],
+  ["تكلفة مواد كل خدمة (ريال)", [["mat_mani_c","مانيكير كلاسيك"],["mat_mani_s","مانيكير سبا"],["mat_pedi_c","باديكير كلاسيك"],["mat_pedi_s","باديكير سبا"],["mat_ext","تركيب أظافر"],["mat_ready","تطبيق أظافر جاهزة"],["mat_polish","طلاء"],["mat_french","فرنش"],["mat_mass60","مساج ٦٠ د"],["mat_mass90","مساج ٩٠ د"],["mat_cup60","كاسات وأخشاب ٦٠ د"],["mat_cup90","كاسات وأخشاب ٩٠ د"],["mat_zone15","مساج منطقة ١٥ د"],["mat_zone30","مساج منطقة ٣٠ د"],["mat_occ","لمسة المناسبة (الوردة)"]]],
+  ["أرقام الواتساب", [["ph_g","رقم جيجي"],["ph_a","رقم آني"]]],
+  ["القفل", [["pin","رمز التقرير (اتركيه فاضي بدون قفل)"]]]
+];
+const num = v => { const n = parseFloat(String(v ?? "").replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[,،\s]/g, "")); return isFinite(n) ? n : 0; };
+const rs = k => ((DB.repset || []).find(r => r.id === k) || {}).value || "";
+const rn = k => num(rs(k));
+const SAR = n => AR(Math.round(n).toLocaleString("en-US"));
+const ymOf = d => String(d || "").slice(0, 7);
+const ymShift = (ym, n) => { const [y, m] = ym.split("-").map(Number); const d = new Date(y, m - 1 + n, 1); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"); };
+const ymName = ym => { const [y, m] = ym.split("-").map(Number); return MONTHS[m - 1] + " " + AR(y); };
+
+/* نوع كل جزء من الخدمة: أظافر (جيجي) أو مساج (آني) */
+function partInfo(p0){
+  const p = String(p0 || "").replace(/^(مشهورة|بيرثداي|تخرج|عروس):\s*/, "").trim();
+  const s = DB.services.find(x => x.name === p);
+  const long = /٩٠|90/.test(p);
+  const price = s ? num(long && s.price2 ? s.price2 : s.price) : 0;
+  const out = [];
+  const add = (kind, mat, mins, label) => out.push({kind, mat, mins, label});
+  if(/نوفمبر المميزة/.test(p)){ add("a","mat_mass90",90,"مساج استرخاء ٩٠ د"); add("g","mat_mani_s",45,"مانيكير سبا"); add("g","mat_pedi_s",50,"باديكير سبا"); }
+  else if(/سبا الأظافر/.test(p)){ add("a", long ? "mat_mass90" : "mat_mass60", long ? 90 : 60, "مساج استرخاء"); add("g","mat_mani_s",45,"مانيكير سبا"); add("g","mat_pedi_s",50,"باديكير سبا"); }
+  else if(/^(استرخاء|الأنسجة العميقة) ومانيكير/.test(p)){ add("a","mat_mass60",60, p.split(" و")[0]); add("g","mat_mani_c",40,"مانيكير كلاسيك"); }
+  else {
+    if(/مانيكير/.test(p)) add("g", /سبا/.test(p) && !/مانيكير كلاسيك/.test(p) ? "mat_mani_s" : "mat_mani_c", 45, /سبا/.test(p) && !/مانيكير كلاسيك/.test(p) ? "مانيكير سبا" : "مانيكير كلاسيك");
+    if(/باديكير/.test(p)) add("g", /باديكير سبا/.test(p) ? "mat_pedi_s" : "mat_pedi_c", 50, /باديكير سبا/.test(p) ? "باديكير سبا" : "باديكير كلاسيك");
+    if(/تركيب/.test(p)) add("g","mat_ext",90,"تركيب أظافر");
+    if(/جاهزة/.test(p)) add("g","mat_ready",30,"تطبيق أظافر جاهزة");
+    if(/طلاء/.test(p) && !out.length) add("g","mat_polish",15,"طلاء");
+    if(/فرنش/.test(p) && !out.length) add("g","mat_french",20,"فرنش");
+    if(/مساج|ريلاكس|استرخاء|سويدي|الأنسجة|ديب/.test(p)){
+      if(/الظهر|الأكتاف|اليدين|القدمين|الرأس/.test(p)) add("a", long ? "mat_zone30" : "mat_zone15", long ? 30 : 15, p);
+      else if(/كاسات|أخشاب/.test(p)) add("a", long ? "mat_cup90" : "mat_cup60", long ? 90 : 60, p.replace(/\s*\(?[٦٩6-9]0\s*د\)?/, "").trim());
+      else add("a", long ? "mat_mass90" : "mat_mass60", long ? 90 : 60, p.replace(/\s*\(?[٦٩6-9]0\s*د\)?/, "").replace(/^مساج ريلاكس/, "مساج استرخاء").trim());
+    }
+  }
+  const fb = out.reduce((t, x) => t + (x.kind === "a" ? 260 : 130), 0);
+  return {items: out, price: price || fb, occ: /^(بيرثداي|تخرج|عروس):/.test(String(p0 || ""))};
+}
+function guessType(a){
+  if(a.infId || /^مشهورة:/.test(a.service || "")) return "مشهورة";
+  if(isFamilyGiver(a.client)) return "أهل";
+  if(a.giftNo){ const g = DB.gifts.find(x => String(a.giftNo).includes(x.no)); if(g) return g._src === "client" ? "قيفت كارد مهداة من عميلة" : "هدية من نوفمبر"; }
+  return "عادي";
+}
+const payType = t => t === "عادي" || t === "قيفت كارد مهداة من عميلة";
+function listPrice(a){
+  const whole = DB.services.find(x => x.name === String(a.service || "").replace(/^مشهورة:\s*/, "").replace(/،\s*/g, " + ").trim());
+  return whole ? num(whole.price) : svcParts(a.service).parts.reduce((t, p) => t + partInfo(p).price, 0); }
+const itemW = it => { const s = DB.services.find(x => x.name === it.label); return s ? num(it.mins >= 90 && s.price2 ? s.price2 : s.price) : (it.kind === "a" ? 260 : 130); };
+function guessTher(a){ const k = new Set(); svcParts(a.service).parts.forEach(p => partInfo(p).items.forEach(i => k.add(i.kind))); return k.size === 2 ? "الثنتين" : k.has("a") ? "آني" : k.has("g") ? "جيجي" : ""; }
+
+/* اختيار من قائمة (واحد أو أكثر) */
+function chipSel(id, opts, value, multi){
+  const sel = multi ? String(value || "").split("،").map(x => x.trim()).filter(Boolean) : [value];
+  return `<input type="hidden" id="${id}" value="${esc(multi ? sel.join("، ") : value || "")}"><div class="btns" id="${id}_c">${opts.map(o => `<button type="button" class="btn sm ${sel.includes(o) ? "" : "ghost"}" data-v="${esc(o)}" onclick="chipTap('${id}',this,${multi ? 1 : 0})">${esc(o)}</button>`).join("")}</div>`;
+}
+function chipTap(id, b, multi){
+  const box = document.getElementById(id + "_c"), inp = document.getElementById(id);
+  if(multi){ b.classList.toggle("ghost"); }
+  else { box.querySelectorAll("button").forEach(x => x.classList.add("ghost")); b.classList.remove("ghost"); }
+  inp.value = [...box.querySelectorAll("button:not(.ghost)")].map(x => x.dataset.v).join("، ");
+  if(id === "r_type"){ const p = $("#r_paid"), a = DB.appointments.find(x => x.id === CLOSE_ID); if(p && a && !p.dataset.touched) p.value = payType(inp.value) ? listPrice(a) : 0; }
+}
+let CLOSE_ID = "";
+function closeForm(id){
+  const a = DB.appointments.find(x => x.id === id); if(!a) return; CLOSE_ID = id;
+  const type = a.r_type || guessType(a);
+  const paid = a.r_paid !== undefined && a.r_paid !== "" ? a.r_paid : (payType(type) ? listPrice(a) : 0);
+  openSheet(`<h2>قفل الموعد: ${esc(a.client || "")}</h2>
+    <div class="meta">${esc(svcFull(a.service || ""))}${a.date ? " · " + niceDate(a.date) : ""}</div>
+    <div class="fsec"><div class="fsh">الحالة</div>${chipSel("r_status", R_STATUS, a.r_status || "تم")}</div>
+    <div class="fsec"><div class="fsh">المعالجة</div>${chipSel("r_ther", ["جيجي","آني","الثنتين"], a.r_ther || guessTher(a))}</div>
+    <div class="fsec"><div class="fsh">نوع الموعد</div>${chipSel("r_type", R_TYPES, type)}</div>
+    <div class="fsec"><div class="fsh">الإضافات <span class="meta">(إذا فيه)</span></div>${chipSel("r_add", R_ADDS.map(x => x[1]), a.r_add || "", true)}</div>
+    <div class="fsec"><div class="fsh">المبلغ</div>
+      <div class="two">${F("r_paid","المدفوع على الخدمات (بعد الخصم)", paid, "number")}${F("r_disc","الخصم", a.r_disc || "0", "number")}</div>
+      <div class="meta" style="margin-top:4px">سعر القائمة: ${SAR(listPrice(a))} ريال. التوصيل ينحسب لحاله تلقائي.</div></div>
+    <div class="fsec"><div class="fsh">طريقة الدفع</div>${chipSel("r_pay", R_PAY, a.r_pay || "بطاقة (فريشا)")}</div>
+    <div class="btns" style="margin-top:12px"><button class="btn" style="flex:2" onclick="saveClose('${jsq(id)}')">✓ قفلت في فريشا</button><button class="btn ghost" onclick="showAppt('${jsq(id)}')">رجوع</button></div>`);
+  const p = $("#r_paid"); if(p) p.addEventListener("input", () => p.dataset.touched = "1");
+}
+function saveClose(id){
+  const a = DB.appointments.find(x => x.id === id); if(!a) return;
+  if(!val("r_ther")) return toast("اختاري المعالجة");
+  const r = {r_status: val("r_status") || "تم", r_ther: val("r_ther"), r_type: val("r_type") || "عادي", r_add: val("r_add"), r_paid: String(num(val("r_paid"))), r_disc: String(num(val("r_disc"))), r_pay: val("r_pay")};
+  const n = {...a, ...r, s_closed: a.s_closed || today()};
+  n.done = stepsDone(n) === STEPS.length ? "true" : "false";
+  upsert("appointments", n, Object.keys(r).concat(["s_closed","done"]));
+  if(n.done === "true" && a.done !== "true") autoGift(n);
+  toast("انقفل ✓"); showAppt(id);
+}
+
+/* الحسبة */
+function visitCalc(a){
+  const parts = svcParts(a.service).parts.map(partInfo);
+  const adds = String(a.r_add || "").split("،").map(x => x.trim()).filter(Boolean).map(l => R_ADDS.find(x => x[1] === l)).filter(Boolean);
+  const paid = num(a.r_paid), type = a.r_type || "عادي", both = a.r_ther === "الثنتين";
+  const deliv = payType(type) ? rn("delivery") : 0;
+  const share = {g: 0, a: 0}, mat = {g: 0, a: 0}, mins = {g: 0, a: 0}, svc = [];
+  const totalPrice = parts.reduce((t, p) => t + p.price, 0) || 1;
+  parts.forEach(p => {
+    const pr = p.price / totalPrice;
+    const per = p.items.length ? p.items : [{kind: a.r_ther === "آني" ? "a" : "g", mat: "", mins: 60, label: "خدمة"}];
+    const wT = per.reduce((t, it) => t + itemW(it), 0) || 1;
+    per.forEach(it => {
+      const k = both ? it.kind : (a.r_ther === "آني" ? "a" : "g");
+      const inc = paid * pr * itemW(it) / wT, m = rn(it.mat) + (p.occ ? rn("mat_occ") / per.length : 0);
+      share[k] += inc; mat[k] += m; mins[k] += it.mins;
+      svc.push({k, label: it.label, inc, mat: m, mins: it.mins});
+    });
+  });
+  adds.forEach(([key, label, m]) => { const k = /مساج/.test(label) ? (both ? "a" : (a.r_ther === "آني" ? "a" : "g")) : (both ? "g" : (a.r_ther === "آني" ? "a" : "g")); mat[k] += rn("mat_" + key); mins[k] += m; });
+  const card = /بطاقة/.test(a.r_pay || "") && (paid + deliv) > 0 ? ((paid + deliv) * rn("card_pct") / 100 + rn("card_fix")) * (1 + rn("card_vat") / 100) : 0;
+  const petrol = rn("petrol");
+  const ks = both ? ["g","a"] : [a.r_ther === "آني" ? "a" : "g"];
+  ks.forEach(k => mins[k] += 15 + 90);
+  const v = {};
+  ["g","a"].forEach(k => { const on = ks.includes(k); v[k] = on ? mat[k] + (petrol + card) / ks.length : 0; });
+  return {paid, deliv, rev: paid + deliv, share, mat, mins, svc, adds: adds.length, card, petrol, var: mat.g + mat.a + petrol + card, v, ks, type};
+}
+const comEligible = t => !["أهل","مشهورة","هدية من نوفمبر"].includes(t);
+function tiers(k){ return rs("com_" + k).split(/[,،]/).map(x => x.split(":").map(num)).filter(x => x[0] > 0).sort((x, y) => x[0] - y[0]); }
+function comOf(k, base, viol){
+  const T = tiers(k); let lvl = 0, bonus = 0;
+  T.forEach(([th, b], i) => { if(base >= th){ lvl = i + 1; bonus = b; } });
+  const next = T[lvl] || null;
+  return {lvl, bonus: viol ? 0 : bonus, earned: bonus, next: next ? {lvl: lvl + 1, left: next[0] - base, bonus: next[1]} : null, top: T.length && lvl === T.length, T};
+}
+function monthReport(ym){
+  const all = DB.appointments.filter(a => ymOf(a.date) === ym && a.date <= today());
+  const closed = all.filter(a => a.r_status);
+  const done = closed.filter(a => a.r_status === "تم");
+  const missing = all.filter(a => !a.r_status && !a.cKind);
+  const fixT = {g: ["sal","lic","iqama","gosi","med","tools"].reduce((t, x) => t + rn(x + "_g"), 0), a: ["sal","lic","iqama","gosi","med","tools"].reduce((t, x) => t + rn(x + "_a"), 0)};
+  const shared = ["housing","rana_ins","fresha","gov","tools_sh","rana_sal"].reduce((t, x) => t + rn(x), 0);
+  const R = {ym, all, done, missing, cancels: closed.filter(a => a.r_status !== "تم"), rev: 0, var: 0, fixed: fixT.g + fixT.a + shared, shared, withAdds: 0, T: {}};
+  ["g","a"].forEach(k => R.T[k] = {k, inc: 0, comBase: 0, var: 0, mins: 0, n: 0, svc: {}, fixed: fixT[k]});
+  done.forEach(a => {
+    const c = visitCalc(a); R.rev += c.rev; R.var += c.var; if(c.adds) R.withAdds++;
+    ["g","a"].forEach(k => { if(!c.ks.includes(k)) return; const t = R.T[k]; t.inc += c.share[k]; if(comEligible(c.type)) t.comBase += c.share[k]; t.var += c.v[k]; t.mins += c.mins[k]; });
+    c.svc.forEach(s => { const t = R.T[s.k]; t.n++; const row = t.svc[s.label] || (t.svc[s.label] = {n: 0, inc: 0, mat: 0, mins: 0}); row.n++; row.inc += s.inc; row.mat += s.mat; row.mins += s.mins; });
+  });
+  ["g","a"].forEach(k => {
+    const t = R.T[k], perMin = t.mins ? t.fixed / t.mins : 0;
+    Object.values(t.svc).forEach(r => { r.cost = r.mat + r.mins * perMin; r.net = r.inc - r.cost; });
+    t.com = comOf(k, t.comBase, rs("viol_" + k + "_" + ym) === "نعم");
+    t.net = t.inc - t.var - t.fixed - shared / 2;
+    t.top = Object.entries(t.svc).sort((x, y) => y[1].n - x[1].n)[0];
+  });
+  R.com = R.T.g.com.bonus + R.T.a.com.bonus;
+  R.cost = R.var + R.fixed + R.com;
+  R.net = R.rev - R.cost;
+  R.visits = done.length;
+  R.avg = R.visits ? R.rev / R.visits : 0;
+  return R;
+}
+function delta(cur, prev, money){
+  if(prev === null || prev === undefined) return "";
+  const d = cur - prev; if(Math.round(d) === 0) return `<span class="meta">=</span>`;
+  return `<span class="meta" style="color:${d > 0 ? "var(--ok,#4c7a4c)" : "var(--warn)"}">${d > 0 ? "↑" : "↓"} ${money ? SAR(Math.abs(d)) : AR(Math.abs(Math.round(d)))}</span>`;
+}
+
+/* الصفحات */
+let repYM = today().slice(0, 7), repOK = false;
+function openReport(){
+  if(rs("pin") && !repOK){
+    return openSheet(`<h2>التقرير الشهري</h2><div class="meta">اكتبي رمز التقرير</div>${F("rep_pin","الرمز","","password")}
+      <div class="btns" style="margin-top:10px"><button class="btn" onclick="if(val('rep_pin')===rs('pin')){repOK=true;openReport()}else toast('الرمز غلط')">فتح</button><button class="btn ghost" onclick="closeSheet()">✕ رجوع</button></div>`);
+  }
+  const R = monthReport(repYM), P = monthReport(ymShift(repYM, -1)), hasP = P.done.length > 0;
+  const be = rn("breakeven"), tr = rn("target_rev");
+  const bar = (v, max) => `<div class="progress" style="margin-top:6px"><i style="width:${Math.min(100, max ? v / max * 100 : 0)}%"></i></div>`;
+  const big = (l, v, p) => `<div style="flex:1;min-width:30%"><div class="meta">${l}</div><div style="font-size:20px;font-weight:700"><bdi>${SAR(v)}</bdi></div>${hasP ? delta(v, p, true) : ""}</div>`;
+  const noSet = !(DB.repset || []).length;
+  openSheet(`<h2>التقرير الشهري</h2>
+    <div class="row between" style="margin:6px 0 10px"><button class="btn sm ghost" onclick="repYM=ymShift(repYM,-1);openReport()">‹ الشهر اللي قبل</button><b>${ymName(repYM)}</b><button class="btn sm ghost" onclick="repYM=ymShift(repYM,1);openReport()">اللي بعده ›</button></div>
+    ${noSet ? `<div class="banner">إعدادات التكاليف فاضية. عبّيها أول من «إعدادات التكاليف».</div>` : ""}
+    ${R.missing.length ? `<div class="banner" style="cursor:pointer" onclick="repMissing()">${AR(R.missing.length)} مواعيد هالشهر ما انقفلت بالبيانات، فالأرقام ناقصة. اضغطي تشوفينها.</div>` : ""}
+    <div class="box2"><h3>ملخص الشهر</h3>
+      <div class="row" style="gap:10px;flex-wrap:wrap">${big("الإيراد", R.rev, P.rev)}${big("التكاليف", R.cost, P.cost)}${big("صافي الربح", R.net, P.net)}</div>
+      <div style="margin-top:12px"><div class="row between"><span>الزيارات: <b>${AR(R.visits)}</b> ${hasP ? delta(R.visits, P.visits) : ""}</span><span class="meta">نقطة التعادل ${AR(be)}</span></div>${bar(R.visits, be)}</div>
+      ${tr ? `<div style="margin-top:10px"><div class="row between"><span>التارقت</span><span class="meta">${SAR(R.rev)} من ${SAR(tr)}</span></div>${bar(R.rev, tr)}</div>` : ""}
+      <div class="row between" style="margin-top:10px"><span class="meta">متوسط قيمة الزيارة</span><b>${SAR(R.avg)}</b></div>
+      <div class="row between"><span class="meta">زيارات فيها إضافات</span><b>${R.visits ? AR(Math.round(R.withAdds / R.visits * 100)) + "٪" : "-"}</b></div>
+      <div class="row between"><span class="meta">إلغاء أو ما حضرت</span><b>${AR(R.cancels.length)}</b></div>
+      <details style="margin-top:8px"><summary class="meta" style="cursor:pointer">تفاصيل التكاليف</summary>
+        <div class="row between"><span class="meta">مواد وبنزين ورسوم بطاقة</span><span>${SAR(R.var)}</span></div>
+        <div class="row between"><span class="meta">التكاليف الثابتة</span><span>${SAR(R.fixed)}</span></div>
+        <div class="row between"><span class="meta">العمولات</span><span>${SAR(R.com)}</span></div></details></div>
+    ${THER.map(([k, ar]) => { const t = R.T[k]; return `<div class="lrow box2" style="cursor:pointer" onclick="openTher('${k}')"><div class="grow"><b>${ar}</b><div class="sb">${AR(t.n)} خدمة · دخلها ${SAR(t.inc)} · ${t.com.lvl ? "المستوى " + AR(t.com.lvl) : "ما وصلت مستوى"}</div></div><span class="tag">‹</span></div>`; }).join("")}
+    <div class="btns" style="margin-top:12px"><button class="btn soft" onclick="formRepSet()">إعدادات التكاليف</button><button class="btn ghost" onclick="closeSheet()">✕ رجوع</button></div>`);
+}
+function repMissing(){
+  const R = monthReport(repYM);
+  openSheet(`<h2>مواعيد ما انقفلت</h2><div class="meta">اضغطي على الموعد وعبّي بيانات القفل.</div>
+    <div class="box2" style="padding:2px 14px">${R.missing.sort((x, y) => x.date.localeCompare(y.date)).map(a => `<div class="lrow" onclick="closeForm('${jsq(a.id)}')"><div class="tm">${esc(shortDate(a.date))}</div><div class="grow"><div class="nm">${esc(a.client || "")}</div><div class="sb">${esc(svcFull(a.service || ""))}</div></div></div>`).join("")}</div>
+    <button class="btn ghost block" onclick="openReport()">‹ رجوع للتقرير</button>`);
+}
+function openTher(k){
+  const R = monthReport(repYM), t = R.T[k], ar = THER.find(x => x[0] === k)[1];
+  const rows = Object.entries(t.svc).sort((x, y) => y[1].n - x[1].n);
+  const c = t.com, viol = rs("viol_" + k + "_" + repYM) === "نعم";
+  openSheet(`<h2>${ar} · ${ymName(repYM)}</h2>
+    <div class="box2"><div class="row between"><span>عدد الخدمات</span><b>${AR(t.n)}</b></div>
+      <div class="row between"><span>أكثر خدمة</span><b>${t.top ? esc(t.top[0]) : "-"}</b></div>
+      <div class="row between"><span>دخلها</span><b>${SAR(t.inc)}</b></div>
+      <div class="row between"><span>تكاليفها</span><b>${SAR(t.var + t.fixed + R.shared / 2)}</b></div>
+      <div class="row between"><span>صافي ربحها</span><b>${SAR(t.net)}</b></div></div>
+    <div class="box2"><h3>الخدمات</h3>${rows.length ? `<table style="width:100%;border-collapse:collapse;font-size:14px"><tr class="meta"><td>الخدمة</td><td>العدد</td><td>الدخل</td><td>التكلفة</td><td>الصافي</td></tr>
+      ${rows.map(([n, r]) => `<tr style="border-top:1px solid var(--line)"><td>${esc(n)}</td><td>${AR(r.n)}</td><td>${SAR(r.inc)}</td><td>${SAR(r.cost)}</td><td>${SAR(r.net)}</td></tr>`).join("")}</table>` : `<div class="meta">ما فيه خدمات مقفلة هالشهر.</div>`}</div>
+    <div class="box2"><h3>العمولة</h3>
+      <div class="meta">ينحسب: ${SAR(t.comBase)} ريال (بدون الأهل والمشاهير وهدايا نوفمبر والتوصيل)</div>
+      <div style="margin-top:6px">${c.lvl ? `وصلت <b>المستوى ${AR(c.lvl)}</b>، مكافأتها ${SAR(c.earned)} ريال` : "ما وصلت أول مستوى للحين"}</div>
+      ${c.next ? `<div class="meta">باقي ${SAR(c.next.left)} ريال للمستوى ${AR(c.next.lvl)} (${SAR(c.next.bonus)} ريال)</div>` : c.top ? `<div class="meta">وصلت أعلى مستوى 🎉</div>` : ""}
+      ${!c.T.length ? `<div class="banner">مستويات العمولة فاضية في الإعدادات.</div>` : ""}
+      <label class="f" style="margin-top:10px">مخالفة كبيرة هالشهر؟</label>
+      <div class="btns"><button class="btn sm ${viol ? "" : "ghost"}" onclick="setViol('${k}','نعم')">نعم (ما تنصرف العمولة)</button><button class="btn sm ${viol ? "ghost" : ""}" onclick="setViol('${k}','')">لا</button></div></div>
+    <div class="btns" style="margin-top:12px">${rs("ph_" + k) ? `<a class="btn wa" style="flex:2" href="${waLink(rs("ph_" + k), therMsg(k, R))}" target="_blank">${I.wa} أرسلي أداءها واتساب</a>` : `<div class="banner" style="flex:2">رقمها ناقص، حطيه من إعدادات التكاليف</div>`}
+      <button class="btn ghost" onclick="openReport()">‹ رجوع</button></div>`);
+}
+function setViol(k, v){ upsert("repset", {id: "viol_" + k + "_" + repYM, value: v, label: "مخالفة كبيرة " + k + " " + repYM}); openTher(k); }
+function therMsg(k, R){
+  const t = R.T[k], c = t.com, en = THER.find(x => x[0] === k)[2];
+  const EN = ["January","February","March","April","May","June","July","August","September","October","November","December"][Number(R.ym.slice(5)) - 1];
+  const topEn = t.top ? (DB.services.find(s => s.name === t.top[0]) || {}).en || t.top[0] : "-";
+  const f = n => Math.round(n).toLocaleString("en-US");
+  const lines = [`Hi ${en} ✨`, `Your ${EN} performance${R.ym === today().slice(0, 7) ? " so far" : ""}:`, `• Services completed: ${t.n}`, `• Most requested: ${topEn}`, `• Revenue: ${f(t.comBase)} SAR`];
+  if(c.top) lines.push(`• Level reached: Level ${c.lvl} (${f(c.earned)} SAR bonus)`, `You reached the top level! 🎉`);
+  else if(c.lvl) lines.push(`• Level reached: Level ${c.lvl} (${f(c.earned)} SAR bonus)`, `• ${f(c.next.left)} SAR left to reach Level ${c.next.lvl}`);
+  else lines.push(`• Level reached: —`, c.next ? `• Only ${f(c.next.left)} SAR left to reach Level 1 (${f(c.next.bonus)} SAR bonus)` : "");
+  lines.push("", "Keep going, you're doing great! 💜");
+  return lines.filter((x, i) => x !== "" || i > 0).join("\n");
+}
+function formRepSet(){
+  openSheet(`<h2>إعدادات التكاليف</h2><div class="meta">تنحفظ في قوقل شيت حقك بس. المبالغ بالريال بالشهر.</div>
+    ${REP_FIELDS.map(([h, fs], i) => `<details class="fsec opt"${i < 1 ? " open" : ""}><summary class="fsh">${h}</summary>${fs.map(([k, l]) => F("rs_" + k, l, rs(k), /^(com_[ga]|ph_|pin)/.test(k) ? "text" : "number")).join("")}</details>`).join("")}
+    <div class="btns" style="margin-top:12px"><button class="btn" style="flex:2" onclick="saveRepSet()">حفظ</button><button class="btn ghost" onclick="openReport()">‹ رجوع</button></div>`);
+}
+function saveRepSet(){
+  let n = 0;
+  REP_FIELDS.forEach(([h, fs]) => fs.forEach(([k, l]) => { const v = val("rs_" + k).trim(); if(v !== rs(k)){ upsert("repset", {id: k, value: v, label: l}); n++; } }));
+  toast(n ? "انحفظ ✓" : "ما تغيّر شي"); openReport();
+}
+
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-10l";
+const BUILD = "2026-12-11a";
 let lastVerCheck = 0, newBuild = "";
 async function hardRefresh(){
   const b = $("#refbtn"); if(b.classList.contains("spin")) return; b.classList.add("spin");
