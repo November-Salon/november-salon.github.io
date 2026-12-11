@@ -797,6 +797,7 @@ function showAppt(id){
     ${nextStepBox(a, phone)}
     <div class="btns" style="margin-top:10px">${phone ? `<button class="btn soft" style="flex:2" onclick="apptMsgs('${jsq(a.id)}')">رسائلها</button><a class="btn ghost" href="${waLink(phone,"")}" target="_blank">${I.wa} محادثتها</a>` : ""}</div>
     ${apptMapsUrl(a) ? `<div class="btns" style="margin-top:8px">${mapsBtn(apptMapsUrl(a))}</div>` : ""}
+    ${svcParts(a.service).parts.length > 1 ? `<button class="btn ghost block" style="margin-top:8px" onclick="splitAppt('${jsq(a.id)}')">باقي لها خدمة؟</button>` : ""}
     ${a.r_status ? `<div class="box2" style="margin-top:10px;cursor:pointer" onclick="closeForm('${jsq(a.id)}')"><div class="row between"><b>بيانات القفل</b><span class="meta">تعديل</span></div><div class="meta">${esc([a.r_status, a.r_ther, a.r_type, a.r_paid ? a.r_paid + " ريال" : "", a.r_pay, a.r_add].filter(Boolean).join(" · "))}</div></div>` : ""}
     <details class="fsec opt"><summary class="fsh">كل الخطوات <span class="tag">${AR(done)} من ${AR(STEPS.length)}</span></summary>${stepsHtml(a, phone)}</details>
     <div class="btns" style="margin-top:14px"><button class="btn ghost" onclick="formAppt('${jsq(a.id)}')">${I.edit} تعديل</button>
@@ -809,7 +810,7 @@ function apptMore(id){
   openSheet(`<h2>${esc(a.client||"")}</h2><div class="box2" style="padding:2px 14px">
     <div class="lrow" onclick="postponeAppt('${jsq(id)}')"><div class="grow"><b>مؤجلة</b><div class="sb">تنشال من التقويم ونذكرك تتابعينها</div></div></div>
     <div class="lrow" onclick="cancelAppt('${jsq(id)}')"><div class="grow"><b>ملغية</b><div class="sb">تنشال من التقويم وتنحفظ بياناتها</div></div></div>
-    ${many ? `<div class="lrow" onclick="splitAppt('${jsq(id)}')"><div class="grow"><b>خدمة تتأجل لموعد ثاني</b><div class="sb">مثل حنين: الأظافر اليوم والمساج بعدين</div></div></div>` : ""}
+    ${many ? `<div class="lrow" onclick="splitAppt('${jsq(id)}')"><div class="grow"><b>باقي لها خدمة</b><div class="sb">خدمة ما انسوت وتنسوى بموعد ثاني</div></div></div>` : ""}
     ${a.clientId ? `<div class="lrow" onclick="shareAddress('${jsq(a.clientId)}')"><div class="grow"><b>أرسلي عنوانها</b><div class="sb">للمعالجة أو السواق</div></div></div>` : ""}
     <div class="lrow" onclick="if(confirm('تحذفين الموعد نهائيًا؟')){remove('appointments','${jsq(id)}');closeSheet()}"><div class="grow"><b style="color:var(--warn)">حذف الموعد</b></div></div>
     </div><button class="btn ghost block" onclick="showAppt('${jsq(id)}')">‹ رجوع للموعد</button>`);
@@ -1943,8 +1944,8 @@ function svcParts(svc){
 function splitAppt(id){
   const a = DB.appointments.find(x => x.id === id); if(!a) return;
   const {parts} = svcParts(a.service);
-  openSheet(`<h2>✂️ وش الخدمة اللي تأجلت؟</h2>
-    <div class="meta">${esc(a.client||"")}: اختاري اللي ما بتسوينها اليوم.</div>
+  openSheet(`<h2>باقي لها خدمة</h2>
+    <div class="meta">${esc(a.client||"")}: اختاري الخدمة اللي ما انسوت. تصير موعد ثاني بدون تاريخ، وتلقينه تحت «بانتظار تحديد الموعد».</div>
     <div class="card" style="margin-top:10px">${parts.map((p,i) => `<label class="check" style="cursor:pointer"><input type="checkbox" class="sp_x" value="${i}" style="width:22px;height:22px;accent-color:#8B7566"><span class="txt">${esc(p)}</span></label>`).join("")}</div>
     ${actions(`saveSplit('${jsq(id)}')`)}`);
 }
@@ -1955,12 +1956,13 @@ function saveSplit(id){
   if(!pick.length) return toast("اختاري الخدمة اللي تأجلت");
   if(pick.length === parts.length) return toast("هذي كل الخدمات، استخدمي «⏸ مؤجلة» بدالها");
   const keep = parts.filter((p,i) => !pick.includes(i)), moved = parts.filter((p,i) => pick.includes(i));
-  const from = a.date ? "تأجلت من موعد " + shortDate(a.date) : "";
+  const from = (a.date ? "باقي من موعد " + shortDate(a.date) : "") + (num(a.r_paid) > 0 ? " · مدفوعة مسبقًا" : "");
   upsert("appointments", {...a, service: pre + keep.join(" + ")});
   upsert("appointments", {id: uid(), client: a.client, clientId: a.clientId || "", date: "", time: "", service: pre + moved.join(" + "),
     duration: "60", phone: a.phone || "", area: a.area || "", notes: [a.notes, from].filter(Boolean).join(" · "), done: "false",
     s_booked: today(), s_confirmed: a.s_confirmed || "", s_location: a.s_location || "", infId: a.infId || "", eventId: ""});
   closeSheet(); toast("✓ " + moved.join(" + ") + " صارت موعد ثاني بانتظار تحديد الموعد");
+  if(a.done === "true" || a.s_closed) setTimeout(() => showAppt(id), 300);
 }
 function offAppt(id, extra){
   const a = DB.appointments.find(x => x.id === id); if(!a) return;
@@ -2504,7 +2506,7 @@ function saveRepSet(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-11f";
+const BUILD = "2026-12-12a";
 let lastVerCheck = 0, newBuild = "";
 async function hardRefresh(){
   const b = $("#refbtn"); if(b.classList.contains("spin")) return; b.classList.add("spin");
