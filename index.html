@@ -2385,7 +2385,7 @@ function monthReport(ym){
   const all = DB.appointments.filter(a => ymOf(a.date) === ym && a.date <= today());
   const closed = all.filter(a => a.r_status);
   const done = closed.filter(a => a.r_status === "تم");
-  const missing = all.filter(a => !a.r_status && !a.cKind);
+  const missing = all.filter(a => !a.r_status && !a.cKind && (a.date < today() || a.s_closed));
   const fixT = {g: ["sal","lic","iqama","gosi","med","tools"].reduce((t, x) => t + rn(x + "_g"), 0), a: ["sal","lic","iqama","gosi","med","tools"].reduce((t, x) => t + rn(x + "_a"), 0)};
   const shared = ["housing","rana_ins","fresha","gov","tools_sh","rana_sal"].reduce((t, x) => t + rn(x), 0);
   const R = {ym, all, done, missing, cancels: closed.filter(a => a.r_status !== "تم"), rev: 0, var: 0, fixed: fixT.g + fixT.a + shared, shared, withAdds: 0, T: {}};
@@ -2496,7 +2496,7 @@ function saveRepSet(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-11c";
+const BUILD = "2026-12-11d";
 let lastVerCheck = 0, newBuild = "";
 async function hardRefresh(){
   const b = $("#refbtn"); if(b.classList.contains("spin")) return; b.classList.add("spin");
