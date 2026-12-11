@@ -1719,9 +1719,11 @@ function showInf(id){
 function infMsgs(id){
   const x = DB.influencers.find(i => i.id === id); if(!x || !x.phone) return;
   const items = [{t:"رسالة التعاون", x: outreachText(id), raw:1}, {t:"بعد الموافقة", x: afterText(), raw:1}, {t:"قالت كلموني واتس", x: tt2waText(), raw:1},
-    {t:"ما ردت", x: norepText(), raw:1}, {t:"طلب اللوكيشن", x: locAskText(), raw:1}, {t:"خارج التغطية", x: covTpl(), raw:1}, {t:"إعلان مدفوع", x: paidText(), raw:1}];
+    {t:"ما ردت", x: norepText(), raw:1}, {t:"طلب اللوكيشن", x: locAskText(), raw:1}, {t:"خارج التغطية", x: covTpl(), raw:1}, {t:"بعد الخدمة", x: infAfterText(), raw:1}, {t:"إعلان مدفوع", x: paidText(), raw:1}];
   openMsgs(x.phone, {client: x.name}, items, "رسائل " + firstName(x.name));
 }
+const INF_AFTER_DEF = "بعض اللحظات الحلوة تستحق تتكرر 💜\n\nيسعدنا تقييمك لخدمتنا عبر فريشا من خلال الرابط الذي سيصلك، ومشاركتنا رأيك عن تجربتك مع نوفمبر، ومتحمسين نشوف الفيديو لما يجهز ✨\n\nرأيك وتفاصيل تجربتك تعني لنا الكثير، وتلهمنا لنقدّم لكِ دائمًا ما يليق بكِ💜!";
+const infAfterText = () => (DB.messages.find(m => m.title === "بعد الخدمة (مشاهير)") || {}).text || INF_AFTER_DEF;
 function outreachText(id){ const x = DB.influencers.find(i => i.id === id); return ((DB.messages.find(m => m.title === "رسالة التواصل مع المشهورة") || {}).text || "").replace("[الاسم]", x ? firstName(x.name) : ""); }
 /* خارج التغطية: تكتب الحي وتشوف الرسالة قبل الواتس */
 const COV_DEF = "نعتذر منك [الحي] خارج تغطيتنا حاليًا💜، بإذن الله بنرجع نتواصل معك في حال غطينا هالمنطقة✨.";
@@ -2502,7 +2504,7 @@ function saveRepSet(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-11e";
+const BUILD = "2026-12-11f";
 let lastVerCheck = 0, newBuild = "";
 async function hardRefresh(){
   const b = $("#refbtn"); if(b.classList.contains("spin")) return; b.classList.add("spin");
