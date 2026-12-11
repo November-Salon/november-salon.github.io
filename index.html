@@ -2254,8 +2254,7 @@ const REP_FIELDS = [
   ["ثوابت", [["petrol","البنزين لكل زيارة"],["delivery","رسوم التوصيل لكل زيارة"],["card_pct","رسوم البطاقة ٪"],["card_fix","رسوم البطاقة الثابتة (ريال)"],["card_vat","ضريبة رسوم البطاقة ٪"],["breakeven","نقطة التعادل (زيارات بالشهر)"],["target_rev","تارقت الإيراد الشهري"]]],
   ["العمولة", [["com_pct","النسبة ٪ (للعرض)"],["com_g","مستويات جيجي (دخل:مكافأة، بينها فاصلة)"],["com_a","مستويات آني (دخل:مكافأة، بينها فاصلة)"]]],
   ["تكلفة مواد كل خدمة (ريال)", [["mat_mani_c","مانيكير كلاسيك"],["mat_mani_s","مانيكير سبا"],["mat_pedi_c","باديكير كلاسيك"],["mat_pedi_s","باديكير سبا"],["mat_ext","تركيب أظافر"],["mat_ready","تطبيق أظافر جاهزة"],["mat_polish","طلاء"],["mat_french","فرنش"],["mat_mass60","مساج ٦٠ د"],["mat_mass90","مساج ٩٠ د"],["mat_cup60","كاسات وأخشاب ٦٠ د"],["mat_cup90","كاسات وأخشاب ٩٠ د"],["mat_zone15","مساج منطقة ١٥ د"],["mat_zone30","مساج منطقة ٣٠ د"],["mat_occ","لمسة المناسبة (الوردة)"]]],
-  ["أرقام الواتساب", [["ph_g","رقم جيجي"],["ph_a","رقم آني"]]],
-  ["القفل", [["pin","رمز التقرير (اتركيه فاضي بدون قفل)"]]]
+  ["أرقام الواتساب", [["ph_g","رقم جيجي"],["ph_a","رقم آني"]]]
 ];
 const num = v => { const n = parseFloat(String(v ?? "").replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[,،\s]/g, "")); return isFinite(n) ? n : 0; };
 const rs = k => ((DB.repset || []).find(r => r.id === k) || {}).value || "";
@@ -2419,10 +2418,6 @@ function delta(cur, prev, money){
 /* الصفحات */
 let repYM = today().slice(0, 7), repOK = false;
 function openReport(){
-  if(rs("pin") && !repOK){
-    return openSheet(`<h2>التقرير الشهري</h2><div class="meta">اكتبي رمز التقرير</div>${F("rep_pin","الرمز","","password")}
-      <div class="btns" style="margin-top:10px"><button class="btn" onclick="if(val('rep_pin')===rs('pin')){repOK=true;openReport()}else toast('الرمز غلط')">فتح</button><button class="btn ghost" onclick="closeSheet()">✕ رجوع</button></div>`);
-  }
   const R = monthReport(repYM), P = monthReport(ymShift(repYM, -1)), hasP = P.done.length > 0;
   const be = rn("breakeven"), tr = rn("target_rev");
   const bar = (v, max) => `<div class="progress" style="margin-top:6px"><i style="width:${Math.min(100, max ? v / max * 100 : 0)}%"></i></div>`;
@@ -2489,7 +2484,7 @@ function therMsg(k, R){
 }
 function formRepSet(){
   openSheet(`<h2>إعدادات التكاليف</h2><div class="meta">تنحفظ في قوقل شيت حقك بس. المبالغ بالريال بالشهر.</div>
-    ${REP_FIELDS.map(([h, fs], i) => `<details class="fsec opt"${i < 1 ? " open" : ""}><summary class="fsh">${h}</summary>${fs.map(([k, l]) => F("rs_" + k, l, rs(k), /^(com_[ga]|ph_|pin)/.test(k) ? "text" : "number")).join("")}</details>`).join("")}
+    ${REP_FIELDS.map(([h, fs], i) => `<details class="fsec opt"${i < 1 ? " open" : ""}><summary class="fsh">${h}</summary>${fs.map(([k, l]) => F("rs_" + k, l, rs(k), /^(com_[ga]|ph_)/.test(k) ? "text" : "number")).join("")}</details>`).join("")}
     <div class="btns" style="margin-top:12px"><button class="btn" style="flex:2" onclick="saveRepSet()">حفظ</button><button class="btn ghost" onclick="openReport()">‹ رجوع</button></div>`);
 }
 function saveRepSet(){
@@ -2501,7 +2496,7 @@ function saveRepSet(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-11b";
+const BUILD = "2026-12-11c";
 let lastVerCheck = 0, newBuild = "";
 async function hardRefresh(){
   const b = $("#refbtn"); if(b.classList.contains("spin")) return; b.classList.add("spin");
