@@ -947,7 +947,7 @@ function showClient(id){
     ${c.phone ? `<div class="meta" style="font-size:16px"><bdi>${esc(c.phone)}</bdi></div>` : `<div class="banner">رقمها ناقص</div>`}
     <div class="btns">${c.phone ? `<button class="btn soft" style="flex:2" onclick="cliMsgs('${jsq(c.id)}')">رسائلها</button><a class="btn ghost" href="${waLink(c.phone,"")}" target="_blank">${I.wa} محادثتها</a>` : ""}</div>
     <div class="box2"><h3>عنوانها</h3>
-      ${(c.area||c.door) ? `<div>${esc(c.area||"")}${c.door ? " · بيت " + esc(c.door) : ""}</div>` : `<div class="meta">ما فيه عنوان.</div>`}
+      ${addrStatus(c)}
       ${c.entry ? `<div class="meta">${esc(c.entry)}</div>` : ""}
       ${ph.length ? `<div style="display:grid;grid-template-columns:repeat(${ph.length>1?2:1},1fr);gap:8px;margin-top:8px">${ph.map(d => `<img src="${esc(d)}" alt="صورة المدخل" style="width:100%;height:${ph.length>1?130:220}px;object-fit:cover;border-radius:12px;display:block;cursor:zoom-in" onclick="zoomImg(this.src)">`).join("")}</div>` : ""}
       <div class="btns" style="margin-top:8px">${mapsBtn(mapsUrl(c), "sm ghost")}
@@ -1531,11 +1531,17 @@ const LOC_DEF = "مساء الخير 💜\nلطفاً زودينا باللوك�
 const locAskText = () => (DB.messages.find(m => m.title === "طلب اللوكيشن") || {}).text || LOC_DEF;
 const locAskBtn = (phone, cls) => phone ? `<a class="btn ${cls||"sm soft"}" href="${waLink(phone, locAskText())}" target="_blank" onclick="event.stopPropagation()">📍 اطلبي لوكيشنها</a>` : "";
 /* داخل القيفت كارد: اطلبي لوكيشن صاحبة الهدية (وإذا ما فيه رقم، تكتبينه هنا وينحفظ بملفها) */
+/* حالة العنوان: كل جزء موجود ✓ أو ناقص، عشان يكون واضح */
+function addrStatus(c){
+  c = c || {}; const ph = typeof photosOf === "function" ? photosOf(c).length : 0;
+  const rows = [["رابط اللوكيشن", c.location ? "موجود ✓" : ""], ["الحي", c.area || ""], ["رقم البيت", c.door || ""], ["صورة المدخل", ph ? "موجودة ✓" : ""]];
+  return `<div style="margin-top:4px">${rows.map(([l, v]) => `<div class="row between" style="padding:3px 0"><span class="meta">${l}</span>${v ? `<span>${esc(v)}</span>` : `<span class="tag warn">ناقص</span>`}</div>`).join("")}</div>`;
+}
 function giftLocBox(g){
   if(!g.to) return "";
   const ph = giftPhone(g.to);
   return `<label class="f">صاحبة الهدية (${esc(g.to)})</label>
-    ${ph ? `<div class="btns">${locAskBtn(ph, "soft")}<button class="btn ghost" onclick="openGiftPerson(${esc(JSON.stringify(String(g.to).trim()))})">👤 ملفها وعنوانها</button></div>`
+    ${ph ? `<div class="btns">${(DB.clients.find(x => x.name === String(g.to).trim()) || {}).location ? `<span class="tag ok" style="align-self:center;padding:8px 12px">لوكيشنها موجود ✓</span>` : locAskBtn(ph, "soft")}<button class="btn ghost" onclick="openGiftPerson(${esc(JSON.stringify(String(g.to).trim()))})">👤 ملفها وعنوانها</button></div>`
       : `<div class="two"><input class="inp" id="gl_phone" type="tel" placeholder="رقم جوالها 05xxxxxxxx"><button class="btn soft" onclick="giftLocAsk(${esc(JSON.stringify(String(g.to).trim()))},'${jsq(g.id)}')">📍 احفظيه واطلبي لوكيشنها</button></div>`}`;
 }
 function giftLocAsk(name, gid){
@@ -2496,7 +2502,7 @@ function saveRepSet(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-11d";
+const BUILD = "2026-12-11e";
 let lastVerCheck = 0, newBuild = "";
 async function hardRefresh(){
   const b = $("#refbtn"); if(b.classList.contains("spin")) return; b.classList.add("spin");
