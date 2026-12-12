@@ -781,8 +781,9 @@ function nextShort(a){ const nx = STEPS.find(([k]) => !a[k]); return nx ? nx[1].
 function apptRow(a){
   const done = stepsDone(a) === STEPS.length;
   return `<div class="lrow" onclick="showAppt('${jsq(a.id)}')"><div class="tm">${a.time ? esc(niceTime(a.time)) : "--"}</div>
-    <div class="grow"><div class="nm">${esc(a.client||"عميلة")}</div><div class="sb">${esc(svcFull(String(a.service||"").replace(/^مشهورة:\s*/,"")))}</div></div>
-    ${done ? `<span class="tag ok">خلصت</span>` : `<span class="tag">${esc(nextShort(a))}</span>`}</div>`;
+    <div class="grow"><div class="nm">${esc(a.client||"عميلة")}</div><div class="sb">${esc(svcFull(String(a.service||"").replace(/^مشهورة:\s*/,"")))}</div>
+      ${done ? "" : `<div style="margin-top:4px;font-size:13px;color:var(--taupe)">الخطوة الجاية: <b>${esc(nextShort(a))}</b></div>`}</div>
+    ${done ? `<span class="tag ok">خلصت ✓</span>` : `<span class="meta" style="font-size:18px">‹</span>`}</div>`;
 }
 function showAppt(id){
   const a = DB.appointments.find(x => x.id === id); if(!a) return closeSheet();
@@ -2514,7 +2515,7 @@ function saveRepSet(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-12b";
+const BUILD = "2026-12-12c";
 let lastVerCheck = 0, newBuild = "";
 async function hardRefresh(){
   const b = $("#refbtn"); if(b.classList.contains("spin")) return; b.classList.add("spin");
