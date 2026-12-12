@@ -787,19 +787,27 @@ function apptRow(a){
 function showAppt(id){
   const a = DB.appointments.find(x => x.id === id); if(!a) return closeSheet();
   const c = DB.clients.find(x => x.id === a.clientId); const phone = a.phone || (c && c.phone); const done = stepsDone(a);
+  const loc = (a.infId && infLoc(a.infId)) || {...(c || {}), area: a.area || (c && c.area) || ""};
+  const row = (l, v) => `<div class="row between" style="padding:4px 0;gap:10px"><span class="meta">${l}</span><span style="text-align:left">${v}</span></div>`;
+  const notes = [a.notes, c && c.health].filter(Boolean).join(" · ");
   openSheet(`<div id="apptView"><h2>${esc(a.client||"عميلة")}</h2>
-    <div class="meta" style="font-size:16px">${a.date ? niceDate(a.date) : "بدون موعد بعد"}${a.time ? " · " + niceTime(a.time) : ""}</div>
-    <div class="meta">${esc(svcFull(a.service||""))}${a.area ? " · " + esc(a.area) : ""}</div>
-    ${a.notes ? `<div class="meta">${esc(a.notes)}</div>` : ""}
-    ${calSync(a)}
-    ${apptHasAddr(a) ? "" : `<div class="banner" style="margin-top:8px">العنوان ناقص</div>`}
-    <div class="progress" style="margin-top:12px"><i style="width:${done/STEPS.length*100}%"></i></div>
-    ${nextStepBox(a, phone)}
-    <div class="btns" style="margin-top:10px">${phone ? `<button class="btn soft" style="flex:2" onclick="apptMsgs('${jsq(a.id)}')">رسائلها</button><a class="btn ghost" href="${waLink(phone,"")}" target="_blank">${I.wa} محادثتها</a>` : ""}</div>
-    ${apptMapsUrl(a) ? `<div class="btns" style="margin-top:8px">${mapsBtn(apptMapsUrl(a))}</div>` : ""}
-    ${svcParts(a.service).parts.length > 1 ? `<button class="btn ghost block" style="margin-top:8px" onclick="splitAppt('${jsq(a.id)}')">باقي لها خدمة؟</button>` : ""}
-    ${a.r_status ? `<div class="box2" style="margin-top:10px;cursor:pointer" onclick="closeForm('${jsq(a.id)}')"><div class="row between"><b>بيانات القفل</b><span class="meta">تعديل</span></div><div class="meta">${esc([a.r_status, a.r_ther, a.r_type, a.r_paid ? a.r_paid + " ريال" : "", a.r_pay, a.r_add].filter(Boolean).join(" · "))}</div></div>` : ""}
-    <details class="fsec opt"><summary class="fsh">كل الخطوات <span class="tag">${AR(done)} من ${AR(STEPS.length)}</span></summary>${stepsHtml(a, phone)}</details>
+    <div class="meta">كل بياناتها هنا، والخطوات تحت بالترتيب.</div>
+    ${a.date ? nextStepBox(a, phone) : `<button class="btn block" style="min-height:54px;font-size:17px;margin-top:12px" onclick="formAppt('${jsq(a.id)}')">حددي يوم الموعد ووقته</button>`}
+    <div class="box2" style="margin-top:12px"><h3>الموعد</h3>
+      ${row("اليوم", a.date ? niceDate(a.date) + (a.time ? " · " + niceTime(a.time) : "") : `<span class="tag warn">ما تحدد</span>`)}
+      ${row("الخدمة", esc(svcFull(a.service||"")))}
+      ${a.duration ? row("المدة", AR(a.duration) + " دقيقة") : ""}
+      ${row("رقمها", phone ? `<bdi>${esc(phone)}</bdi>` : `<span class="tag warn">ناقص</span>`)}
+      ${calSync(a)}
+      ${phone ? `<div class="btns" style="margin-top:8px"><button class="btn soft" style="flex:2" onclick="apptMsgs('${jsq(a.id)}')">رسائلها</button><a class="btn ghost" href="${waLink(phone,"")}" target="_blank">${I.wa} محادثتها</a></div>` : ""}
+      ${svcParts(a.service).parts.length > 1 ? `<button class="btn ghost block" style="margin-top:8px" onclick="splitAppt('${jsq(a.id)}')">باقي لها خدمة؟</button>` : ""}</div>
+    <div class="box2"><h3>عنوانها</h3>${addrStatus(loc)}
+      <div class="btns" style="margin-top:8px">${mapsBtn(apptMapsUrl(a), "sm ghost")}${a.clientId ? `<button class="btn sm ghost" onclick="shareAddress('${jsq(a.clientId)}')">أرسلي عنوانها</button>` : a.infId && infLoc(a.infId) ? `<button class="btn sm ghost" onclick="shareInfAddress('${jsq(a.infId)}')">أرسلي عنوانها</button>` : ""}</div></div>
+    <div class="box2"><h3>ملاحظات</h3><div class="${notes ? "" : "meta"}">${notes ? esc(notes) : "ما فيه ملاحظات."}</div></div>
+    <div class="box2"><div class="row between"><h3>الخطوات</h3><span class="tag">${AR(done)} من ${AR(STEPS.length)}</span></div>
+      <div class="meta" style="margin-bottom:6px">اضغطي على الخطوة لما تخلص. زر «أرسلي» يفتح الواتس بالرسالة جاهزة.</div>
+      <div class="progress" style="margin-bottom:8px"><i style="width:${done/STEPS.length*100}%"></i></div>${stepsHtml(a, phone)}</div>
+    ${a.r_status ? `<div class="box2" style="cursor:pointer" onclick="closeForm('${jsq(a.id)}')"><div class="row between"><h3>بيانات القفل</h3><span class="meta">تعديل</span></div><div class="meta">${esc([a.r_status, a.r_ther, a.r_type, a.r_paid ? a.r_paid + " ريال" : "", a.r_pay, a.r_add].filter(Boolean).join(" · "))}</div></div>` : ""}
     <div class="btns" style="margin-top:14px"><button class="btn ghost" onclick="formAppt('${jsq(a.id)}')">${I.edit} تعديل</button>
     <button class="btn ghost" onclick="apptMore('${jsq(a.id)}')">المزيد ⋯</button>
     ${c ? `<button class="btn ghost" onclick="showClient('${jsq(c.id)}')">ملفها</button>` : ""}</div></div>`);
@@ -2506,7 +2514,7 @@ function saveRepSet(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-12a";
+const BUILD = "2026-12-12b";
 let lastVerCheck = 0, newBuild = "";
 async function hardRefresh(){
   const b = $("#refbtn"); if(b.classList.contains("spin")) return; b.classList.add("spin");
