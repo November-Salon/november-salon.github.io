@@ -302,7 +302,7 @@ occasions: [
  ["2027-11-26","الجمعة البيضاء","عروض نوفمبر"]
 ].map(([date,name,note],i)=>({id:"occ-"+i,date,name,note})),
 
-appointments:[], clients:[], content:[], ideas:[], influencers:[], gifts:[], infmedia:[], giftmeta:[], infloc:[], infstate:[], repset:[]
+appointments:[], clients:[], content:[], ideas:[], influencers:[], gifts:[], infmedia:[], giftmeta:[], infloc:[], infstate:[], repset:[], callback:[]
 };
 
 /* ---------- المخزن والمزامنة ---------- */
@@ -486,7 +486,7 @@ const TABS = [
  ["influencers","المشاهير",'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 3.5l2.5 5.2 5.7.8-4.1 4 1 5.6-5.1-2.7-5.1 2.7 1-5.6-4.1-4 5.7-.8z"/></svg>']
 ];
 let tab = store.get("nov_tab", "today");
-const sub = Object.assign({off:"postponed", today:"cal", clients:"list", gifts:"valid", services:"nails", messages:"wa", content:"ig", influencers:"all"}, store.get("nov_sub2", {}));
+const sub = Object.assign({cb:"wait", off:"postponed", today:"cal", clients:"list", gifts:"valid", services:"nails", messages:"wa", content:"ig", influencers:"all"}, store.get("nov_sub2", {}));
 if(!["all","reply","wait","booked","done","posted","cancel","gifts"].includes(sub.influencers)) sub.influencers = "all";
 let sheetOpen = false, clientQuery = "";
 function drawTabs(){
@@ -512,7 +512,7 @@ function render(){
 }
 function fabAction(){
   if(tab==="today") return sub.today!=="cal" ? ()=>formTask() : ()=>formAppt(null, null, {date: selDay});
-  if(tab==="clients") return sub.clients === "gifts" ? ()=>formGift(null,{_src:"client"}) : ()=>formClient();
+  if(tab==="clients") return sub.clients === "gifts" ? ()=>formGift(null,{_src:"client"}) : sub.clients === "callback" ? ()=>formCallback() : ()=>formClient();
   if(tab==="services") return ()=>formService({cat:sub.services});
   if(tab==="messages") return sub.messages === "send" ? ()=>formGift(null,{_src:"client"}) : ()=>formMessage({cat:sub.messages});
   if(tab==="content") return sub.content==="ideas" ? ()=>formIdea() : sub.content==="occ" ? ()=>formOcc() : ()=>formPost({platform:sub.content});
@@ -886,6 +886,7 @@ function vClients(){
   const m = new Date().getMonth()+1;
   if(sub.clients === "gifts") return vGiftPeople();
   if(sub.clients === "cancel") return vCancelled();
+  if(sub.clients === "callback") return vCallback();
   const giftNames = new Set(DB.gifts.flatMap(g => [g.to, g.from]).map(x => String(x||"").trim()).filter(Boolean));
   list = list.filter(c => !giftNames.has(String(c.name).trim()));
   let h = head("العميلات", AR(list.length) + " عميلة");
@@ -902,7 +903,7 @@ function drawClientList(){
 }
 const cancelledAppts = () => DB.appointments.filter(a => a.cancelled && !a.date);
 const isPost = a => a.cKind === "postponed";
-function cliSegs(){ const n = cancelledAppts().length; return [["list","العميلات"],["gifts","قيفت كارد"],["cancel","مؤجلة / ملغية" + (n ? " " + AR(n) : "")]]; }
+function cliSegs(){ const n = cancelledAppts().length, cb = cbWaiting().length; return [["list","العميلات"],["gifts","قيفت كارد"],["callback","نرجع نكلمهم" + (cb ? " " + AR(cb) : "")],["cancel","مؤجلة / ملغية" + (n ? " " + AR(n) : "")]]; }
 function vCancelled(){
   const all = cancelledAppts(), post = all.filter(isPost), canc = all.filter(a => !isPost(a));
   const f = sub.off === "cancelled" ? "cancelled" : "postponed"; const t = today();
@@ -923,6 +924,72 @@ function vCancelled(){
       ${isPost(a) ? `<button class="btn sm soft" onclick="postponeAppt('${jsq(a.id)}')">⏸ غيّري التاريخ</button><button class="btn sm ghost" onclick="cancelAppt('${jsq(a.id)}')">🚫 ملغية</button>`
                   : `<button class="btn sm soft" onclick="postponeAppt('${jsq(a.id)}')">⏸ خليها مؤجلة</button>`}</div></div>`; }).join("") || `<div class="empty">${f === "postponed" ? "ما فيه مواعيد مؤجلة." : "ما فيه مواعيد ملغية."} 💜</div>`;
   return h;
+}
+/* «نرجع نكلمهم»: اللي سألت وقت توقف الحجوزات، نكلمها أول ما نرجع نشتغل (تبويب مخفي callback) */
+const cbWaiting = () => (DB.callback || []).filter(x => !x.done);
+const cbOf = (kind, ref) => (DB.callback || []).find(x => x.ref === ref && x.kind === kind && !x.done);
+const cbPhone = x => { const c = x.kind === "client" && DB.clients.find(k => k.id === x.ref); return x.phone || (c && c.phone) || giftPhone(x.name) || ""; };
+function cbGift(x){ return x.kind === "gift" ? DB.gifts.find(g => g.id === x.ref) : DB.gifts.find(g => String(g.to||"").trim() === String(x.name||"").trim() && ["valid","soon","unsent"].includes(giftState(g))); }
+function vCallback(){
+  const all = DB.callback || [], wait = cbWaiting(), done = all.filter(x => x.done);
+  const f = sub.cb === "done" ? "done" : "wait";
+  const list = (f === "wait" ? wait.sort((a,b) => String(a.asked).localeCompare(String(b.asked))) : done.sort((a,b) => String(b.done).localeCompare(String(a.done))));
+  let h = head("العميلات", AR(wait.length) + " ننتظر نكلمها");
+  h += seg("clients", cliSegs());
+  h += seg("cb", [["wait","ننتظر " + AR(wait.length)],["done","كلمناها " + AR(done.length)]]);
+  h += `<div class="meta" style="margin-bottom:10px">${f === "wait" ? "اللي سألت وقت توقف الحجوزات. أول ما نرجع نشتغل نكلمها، ونضغط «كلمتها ✓»." : "اللي كلمناها بعد ما رجعنا."}</div>`;
+  if(f === "wait") h += `<button class="btn block" style="margin-bottom:12px" onclick="formCallback()">+ أضيفي وحدة سألت</button>`;
+  h += list.length ? `<div class="box2" style="padding:2px 14px">${list.map(x => { const g = cbGift(x);
+    return `<div class="lrow" onclick="showCallback('${jsq(x.id)}')"><div class="grow"><div class="nm">${esc(x.name)}</div>
+      <div class="sb">${f === "wait" ? "سألت " + (x.asked ? shortDate(x.asked) : "") : "كلمناها " + shortDate(x.done)}${g ? " · قيفت كارد <bdi>" + esc(g.no||"") + "</bdi>" : ""}${x.note ? " · " + esc(x.note) : ""}</div></div>
+      ${g ? `<span class="tag gold">قيفت كارد</span>` : ""}<span class="meta">‹</span></div>`; }).join("")}</div>`
+    : `<div class="empty">${f === "wait" ? "ما فيه أحد للحين. 💜<br>لما وحدة تسأل، أضيفيها هنا أو من ملفها أو من القيفت كارد حقتها." : "ما كلمنا أحد للحين."}</div>`;
+  return h;
+}
+function showCallback(id){
+  const x = (DB.callback || []).find(r => r.id === id); if(!x) return;
+  const ph = cbPhone(x), g = cbGift(x), c = DB.clients.find(k => k.id === x.ref || String(k.name).trim() === String(x.name).trim());
+  const row = (k, v) => v ? `<div class="row between" style="padding:8px 0;border-bottom:1px solid var(--line)"><span class="meta">${k}</span><b style="text-align:left">${v}</b></div>` : "";
+  openSheet(`<div class="row between"><h2>${esc(x.name)}</h2><span class="tag ${x.done ? "ok" : "gold"}">${x.done ? "كلمناها ✓" : "ننتظر نكلمها"}</span></div>
+    ${ph ? `<div class="meta" style="font-size:16px"><bdi>${esc(ph)}</bdi></div>` : `<div class="banner">رقمها ناقص، أضيفيه من «تعديل»</div>`}
+    <div class="box2" style="padding:6px 14px">${row("سألت", x.asked ? niceDate(x.asked) : "")}${row("كلمناها", x.done ? niceDate(x.done) : "")}
+      ${g ? row("القيفت كارد", `<bdi>${esc(g.no||"")}</bdi>`) + row("حالة الكارد", giftStateLabel(g)) : ""}${row("ملاحظة", esc(x.note||""))}</div>
+    <div class="btns">${ph ? `<a class="btn wa" href="${waLink(ph, "")}" target="_blank">${I.wa} محادثتها</a>` : ""}
+      ${c ? `<button class="btn ghost" onclick="showClient('${jsq(c.id)}')">ملفها</button>` : ""}${g ? `<button class="btn ghost" onclick="showGift('${jsq(g.id)}')">القيفت كارد</button>` : ""}</div>
+    ${x.done ? `<button class="btn ghost block" onclick="cbDone('${jsq(x.id)}',false)">رجعيها لقائمة «ننتظر»</button>`
+             : `<button class="btn block" onclick="cbDone('${jsq(x.id)}',true)">${CHECK} كلمتها</button>`}
+    <div class="btns"><button class="btn ghost" onclick="formCallback('${jsq(x.id)}')">${I.edit} تعديل</button></div>`);
+}
+function cbDone(id, on){
+  const x = (DB.callback || []).find(r => r.id === id); if(!x) return;
+  upsert("callback", {...x, done: on ? today() : ""}); closeSheet(); toast(on ? "كلمتيها ✓" : "رجعت لقائمة «ننتظر»");
+}
+function formCallback(id, preset){
+  const x = (DB.callback || []).find(r => r.id === id) || {asked: today(), ...(preset || {})};
+  const names = [...new Set(DB.clients.map(c => String(c.name||"").trim()).concat(DB.gifts.map(g => String(g.to||"").trim())).filter(Boolean))].sort((a,b) => a.localeCompare(b, "ar"));
+  openSheet(`<h2>${id ? "تعديل" : "وحدة سألت وقت التوقف"}</h2>
+    <div class="meta">تنحفظ بقائمة «نرجع نكلمهم» عشان نكلمها أول ما نرجع نشتغل.</div>
+    <div><label class="f" for="cb_name">اسمها</label><input class="inp" id="cb_name" list="cbNames" value="${esc(x.name||"")}" placeholder="اكتبي أو اختاري من القائمة" ${x.kind && x.kind !== "new" ? "readonly" : ""}>
+    <datalist id="cbNames">${names.map(n => `<option value="${esc(n)}">`).join("")}</datalist></div>
+    ${F("cb_phone","رقمها",x.phone || (x.name ? cbPhone(x) : ""),"tel","05xxxxxxxx")}
+    ${F("cb_asked","متى سألت؟",x.asked||today(),"date")}
+    ${T("cb_note","ملاحظة (اختياري)",x.note||"","مثلًا: تبي مساج ديب تيشو، سألت عن عرض…")}
+    ${actions(`saveCallback('${jsq(id||"")}',${esc(JSON.stringify({kind:x.kind||"",ref:x.ref||""}))})`, id ? `remove('callback','${jsq(id)}');closeSheet()` : "")}`);
+}
+function saveCallback(id, link){
+  const name = val("cb_name"); if(!name) return toast("اكتبي اسمها");
+  const cur = (DB.callback || []).find(r => r.id === id) || {};
+  let kind = link.kind || cur.kind || "", ref = link.ref || cur.ref || "";
+  if(!kind){ const c = DB.clients.find(k => String(k.name).trim() === name); const g = !c && DB.gifts.find(k => String(k.to||"").trim() === name);
+    if(c){ kind = "client"; ref = c.id; } else if(g){ kind = "gift"; ref = g.id; } else kind = "new"; }
+  const item = {...cur, id: id || uid(), name, phone: val("cb_phone"), asked: val("cb_asked") || today(), note: val("cb_note"), kind, ref, done: cur.done || ""};
+  upsert("callback", item); closeSheet();
+  if(sub.clients !== "callback" || tab !== "clients") toast("انضافت لقائمة «نرجع نكلمهم» ✓"); else toast("انحفظت ✓");
+}
+function cbBox(kind, ref, name){
+  const x = cbOf(kind, ref);
+  return x ? `<div class="box2 row between" style="align-items:center"><div><b>بقائمة «نرجع نكلمهم»</b><div class="meta">سألت ${x.asked ? shortDate(x.asked) : ""}</div></div><button class="btn sm ghost" onclick="showCallback('${jsq(x.id)}')">افتحي</button></div>`
+           : `<button class="btn ghost block" onclick="formCallback(null,{kind:'${kind}',ref:'${jsq(ref)}',name:${esc(JSON.stringify(name||""))}})">سألت وقت التوقف؟ نرجع نكلمها</button>`;
 }
 function vGiftPeople(){
   let h = head("العميلات", AR(cliGifts().length) + " قيفت كارد");
@@ -971,6 +1038,7 @@ function showClient(id){
     ${(c.notes||c.health||c.pref||c.feedback||c.source) ? `<div class="box2"><h3>ملاحظات</h3>
       ${c.health ? `<div>${esc(c.health)}</div>` : ""}${c.pref ? `<div>${esc(c.pref)}</div>` : ""}${c.notes ? `<div class="meta">${esc(c.notes)}</div>` : ""}
       ${c.feedback ? `<div class="meta">شكوى/ملاحظة: ${esc(c.feedback)}</div>` : ""}${c.source ? `<div class="meta">عرفتنا من: ${esc(c.source)}</div>` : ""}</div>` : ""}
+    ${cbBox("client", c.id, c.name)}
     <button class="btn ghost block" onclick="formClient('${jsq(c.id)}')">${I.edit} تعديل بياناتها</button>`);
 }
 
@@ -1226,6 +1294,7 @@ function showGift(id){
       ${!g.part && String(g.service||"").match(/\/|\+|،/) ? `<div class="two" style="margin-top:8px"><button class="btn soft block" onclick="useGift('${jsq(g.id)}','مساج')">باقي الأظافر</button>
         <button class="btn soft block" onclick="useGift('${jsq(g.id)}','أظافر')">باقي المساج</button></div>` : ""}</div>` : ""}
     ${g.used ? `<button class="btn ghost block" onclick="unuseGift('${jsq(g.id)}')">رجعيها صالحة (لو انضغطت بالغلط)</button>` : ""}
+    ${st !== "used" && st !== "expired" ? cbBox("gift", g.id, g.to) : ""}
     <div class="btns"><button class="btn soft" onclick="giftAppt('${jsq(g.id)}')">+ موعد لها</button><button class="btn ghost" onclick="formGift('${jsq(g.id)}')">${I.edit} تعديل</button></div></div>`);
 }
 function formGift(id, preset){
@@ -2515,7 +2584,7 @@ function saveRepSet(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-12c";
+const BUILD = "2026-12-28a";
 let lastVerCheck = 0, newBuild = "";
 async function hardRefresh(){
   const b = $("#refbtn"); if(b.classList.contains("spin")) return; b.classList.add("spin");
