@@ -262,8 +262,7 @@ input.inp[type=date],input.inp[type=time]{-webkit-appearance:none;appearance:non
 .statusbar button{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:#fff;font-size:12px;line-height:1.25;color:var(--muted);padding:0 2px}
 .statusbar button.on{background:var(--taupe);border-color:var(--taupe);color:#fff}
 .statusbar button.past{background:var(--beige);color:var(--taupe);border-color:var(--beige)}
-#offFull .appsw{display:none}
-@media not all and (min-width:900px) and (pointer:fine){.ofside nav button:last-child{display:none}}
+@media not all and (min-width:900px) and (pointer:fine){#offFull .appsw,.ofside nav button:last-child{display:none}}
 </style>
 </head>
 <body>
@@ -871,13 +870,13 @@ function offTick(){ const d = new Date(), h = d.getHours(); const g = $("#ofHell
 function officeMount(){
   if($("#offFull")){ offPanels(); return; }
   const logo = (document.querySelector("header.top img") || {}).src || "";
-  const nav = [["المكتب",""],["المواعيد","offClose(['today',{today:'cal'}])"],["العميلات","offClose(['clients',{clients:'list'}])"],["القيفت كارد","offClose(['clients',{clients:'gifts',gifts:'active'}])"],["المشاهير","offClose(['influencers',{influencers:'active'}])"],["المحتوى","offClose(['content',{}])"],["الرسائل","offClose(['messages',{}])"],["الكالندر","document.getElementById('ofCal').scrollIntoView({behavior:'smooth'})"],["التقرير","openReport()"],["Brain Dump 🧠","location.href='https://rallharthi7-cloud.github.io/Brain-Dump/'"]];
+  const nav = [["المكتب",""],["المواعيد","offClose(['today',{today:'cal'}])"],["العميلات","offClose(['clients',{clients:'list'}])"],["القيفت كارد","offClose(['clients',{clients:'gifts',gifts:'active'}])"],["المشاهير","offClose(['influencers',{influencers:'active'}])"],["المحتوى","offClose(['content',{}])"],["الرسائل","offClose(['messages',{}])"],["الكالندر","document.getElementById('ofCal').scrollIntoView({behavior:'smooth'})"],["التقرير","openReport()"],["🔄 تحديث","hardRefresh()"],["Brain Dump 🧠","location.href='https://rallharthi7-cloud.github.io/Brain-Dump/'"]];
   const f = document.createElement("div"); f.id = "offFull"; f.className = "offfull";
   f.innerHTML = `<div class="ofx"><aside class="ofside"><img src="${logo}" alt="November Home Salon">
     <nav>${nav.map(([l,on],i) => `<button class="${i?"":"on"}" ${on?`onclick="${on}"`:""}>${l}</button>`).join("")}</nav>
     <div class="ofsf">مكتب نوفمبر<br>فريقك يشتغل معك</div></aside>
     <main class="ofmain"><header class="ofhead"><div><h1 id="ofHello"></h1><div class="ofdate" id="ofDate"></div></div>
-      <div class="ofhr"><button class="btn ghost" onclick="hardRefresh()" aria-label="تحديث">🔄 تحديث</button><div class="appsw"><span class="on">نوفمبر ✨</span><a href="https://rallharthi7-cloud.github.io/Brain-Dump/">Brain Dump 🧠</a></div><div class="ofclock" id="ofClock"></div><button class="btn ghost" onclick="offClose()">✕ رجوع</button></div></header>
+      <div class="ofhr"><div class="appsw"><span class="on">نوفمبر ✨</span><a href="https://rallharthi7-cloud.github.io/Brain-Dump/">Brain Dump 🧠</a></div><div class="ofclock" id="ofClock"></div><button class="btn ghost" onclick="offClose()">✕ رجوع</button></div></header>
     <div class="ofstats" id="ofStats"></div>
     <div class="oftop"><div class="ofstack"><section class="ofcard" id="ofAppts"></section><section class="ofcard" id="ofDecide"></section></div><section class="ofcard ofmini" id="ofCal"></section></div>
     <section class="ofcard ofoff"><div class="ofoh"><h2>المكتب</h2><div class="meta">اضغطي على أي وحدة أو غرفة</div></div>
@@ -3046,7 +3045,7 @@ function saveRepSet(){
 if(location.hash === "#office" || (innerWidth >= 900 && matchMedia("(pointer:fine)").matches)){ tab = "today"; sub.today = "office"; try{ history.replaceState(null, "", location.pathname); }catch(e){} }
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2027-01-02l";
+const BUILD = "2027-01-02m";
 let lastVerCheck = 0, newBuild = "";
 async function hardRefresh(){
   const b = $("#refbtn"); if(b.classList.contains("spin")) return; b.classList.add("spin");
