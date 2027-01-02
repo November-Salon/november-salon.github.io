@@ -734,7 +734,7 @@ function offTeam(){
   if(OFF.team) return OFF.team;
   const T = [
    {id:"rahaf",name:"رهف",role:"صاحبة صالون نوفمبر",room:"boss",seat:[585,128],look:"rahaf",lines:["أراجع الأسبوع","شغل حلو يا بنات ✨","أشوف المواعيد"]},
-   {id:"rana",name:"رنا",role:"مع رهف في نوفمبر",room:"boss",seat:[665,128],look:"rana",lines:["أراجع التقرير","أرتب المهام","كل شي تمام 💜"]},
+   {id:"rana",name:"رنا",role:"صاحبة صالون نوفمبر",room:"boss",seat:[665,128],look:"rana",lines:["أراجع التقرير","أرتب المهام","كل شي تمام 💜"]},
    {id:"content",name:"المحتوى",role:"كاتبة المحتوى",room:"content",seat:[95,118],col:"#8B7566",lines:["أكتب كابشن اليوم","أجهز الستوري","أرتب أفكار المحتوى"]},
    {id:"inf",name:"المشاهير",role:"مسؤولة المشاهير",room:"mkt",seat:[330,118],col:"#9c7f86",lines:["أتابع المشاهير","أحدّث حالاتهن"]},
    {id:"cb",name:"المتابعة",role:"نرجع نكلمهم",room:"mkt",seat:[430,118],col:"#a48a6e",lines:["أرتب قائمة المتابعة","أسجل اللي سألت"]},
@@ -3044,7 +3044,7 @@ function saveRepSet(){
 if(location.hash === "#office" || (innerWidth >= 900 && matchMedia("(pointer:fine)").matches)){ tab = "today"; sub.today = "office"; try{ history.replaceState(null, "", location.pathname); }catch(e){} }
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2027-01-02h";
+const BUILD = "2027-01-02i";
 let lastVerCheck = 0, newBuild = "";
 async function hardRefresh(){
   const b = $("#refbtn"); if(b.classList.contains("spin")) return; b.classList.add("spin");
