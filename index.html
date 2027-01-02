@@ -107,6 +107,9 @@ header.top img{height:54px;display:block;margin:0 auto}
 .progress i{display:block;height:100%;background:var(--gold);transition:.3s}
 
 /* nav */
+.offstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:10px}.offstats .box2{padding:10px 8px;text-align:center}.offstats b{display:block;font-family:Amiri,serif;font-size:28px;color:var(--violet);line-height:1.1}.offstats span{font-size:11.5px;color:var(--muted)}
+.offstage{padding:0;overflow:hidden;background:linear-gradient(#fbf8f3,#f3ece2)}.offstage svg{display:block;width:100%;height:auto;user-select:none;-webkit-user-select:none}
+@media(max-width:600px){.offstage{overflow-x:auto}.offstage svg{width:640px;max-width:none}}
 nav.tabs{position:fixed;bottom:0;left:0;right:0;background:rgba(251,248,243,.97);backdrop-filter:blur(8px);
   border-top:1px solid var(--line);display:flex;padding:6px 4px calc(6px + env(safe-area-inset-bottom));z-index:30}
 nav.tabs button{flex:1;border:0;background:none;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px;
@@ -508,9 +511,11 @@ function render(){
   v.innerHTML = fn();
   $("#fab").style.display = fabAction() ? "block" : "none";
   v.querySelectorAll(".seg .on").forEach(b => { const sg = b.parentElement; const l = b.offsetLeft - (sg.clientWidth - b.offsetWidth) / 2; sg.scrollLeft = l; });
+  if(tab === "today" && sub.today === "office") officeMount();
   if(tab === "clients"){ const s = $("#q"); if(s && document.activeElement !== s && clientQuery){ s.value = clientQuery; } }
 }
 function fabAction(){
+  if(tab==="today" && sub.today==="office") return null;
   if(tab==="today") return sub.today!=="cal" ? ()=>formTask() : ()=>formAppt(null, null, {date: selDay});
   if(tab==="clients") return sub.clients === "gifts" ? ()=>formGift(null,{_src:"client"}) : sub.clients === "callback" ? ()=>formCallback() : ()=>formClient();
   if(tab==="services") return ()=>formService({cat:sub.services});
@@ -544,7 +549,8 @@ function vToday(){
   if(apiUrl() && isStandalone() && pushOK() && !pushOn() && store.get("nov_push_srv", false) && !store.get("nov_push_hide", false)) h += `<div class="card beige clickable" onclick="enablePush()"><div class="row between"><b>🔔 فعّلي الإشعارات على هالجوال</b><button class="btn sm ghost" onclick="event.stopPropagation();store.set('nov_push_hide',true);render()">✕</button></div><div class="meta">توصلك المهام والمواعيد والناقص حتى والتطبيق مقفل</div></div>`;
   soon.forEach(o => { const n = daysUntil(o.date); h += `<div class="banner">🗓 ${esc(o.name)} ${n===0?"اليوم":"بعد "+AR(n)+" يوم"}. ${esc(o.note||"")}</div>`; });
   const genOpen = DB.tasks.filter(x => isGen(x) && !isDone(x.done)).length;
-  h += seg("today", [["cal","المواعيد"],["tasks","مهام اليوم"],["general","مهام عامة" + (genOpen ? " " + AR(genOpen) : "")]]).replace(/<\/div>$/, `<button onclick="openReport()">التقرير</button></div>`);
+  h += seg("today", [["cal","المواعيد"],["office","المكتب"],["tasks","مهام اليوم"],["general","مهام عامة" + (genOpen ? " " + AR(genOpen) : "")]]).replace(/<\/div>$/, `<button onclick="openReport()">التقرير</button></div>`);
+  if(sub.today === "office") return h + vOffice();
   if(sub.today === "tasks"){
     const list = DB.tasks.filter(x => !isGen(x)).sort(byOrder); const done = list.filter(x => isDone(x.done)).length;
     h += `<div class="card">${progress(done, list.length)}${list.map(x => checkRow("tasks", x)).join("") || `<div class="empty">ما فيه مهام اليوم. اضغطي + وأضيفي.</div>`}</div>`;
@@ -573,6 +579,242 @@ function vToday(){
   h += `<button class="btn soft block" onclick="formAppt(null,null,{date:selDay})">+ موعد في ${selDay===t?"اليوم":shortDate(selDay)}</button>`;
   return h + attention(appts, t);
 }
+/* ---------- المكتب (فريق نوفمبر الافتراضي) ---------- */
+const OFF = {sel:"rana", team:null, raf:0};
+const OFF_C = 0.866, OFF_S = 0.5, OFF_CORR = 240;
+const offP = (x,y,z=0) => [(x-y)*OFF_C, (x+y)*OFF_S - z];
+const OFF_ROOMS = [
+ {id:"content",name:"غرفة المحتوى",x:0,y:0,tint:"#f4ede3"},
+ {id:"mkt",name:"المشاهير والمتابعة",x:250,y:0,tint:"#f1ebe6"},
+ {id:"boss",name:"مكتب رنا ورهف",x:500,y:0,tint:"#f3e7ee"},
+ {id:"appt",name:"المواعيد والواتساب",x:750,y:0,tint:"#f4ede3"},
+ {id:"ops",name:"الإدارة والقيفت كارد",x:0,y:280,tint:"#f1ebe6"},
+ {id:"nails",name:"ركن الأظافر",x:250,y:280,tint:"#f6eef0"},
+ {id:"mass",name:"ركن المساج",x:500,y:280,tint:"#f4ede3"},
+ {id:"rest",name:"الاستراحة",x:750,y:280,tint:"#eef0e8"}
+];
+OFF_ROOMS.forEach(r => { r.w = 250; r.d = 200; r.door = [r.x+125, r.y < 200 ? 200 : 280]; });
+const offRoom = id => OFF_ROOMS.find(r => r.id === id);
+function offGo(t, s){ tab = t; store.set("nov_tab", tab); if(s) Object.assign(sub, s); store.set("nov_sub2", sub); closeSheet && sheetOpen && closeSheet(); drawTabs(); render(); window.scrollTo(0,0); }
+
+/* مهام كل موظفة من بيانات التطبيق الحقيقية */
+function offWork(){
+  const t = today(), [ws, we] = weekRange(); const W = [];
+  const safe = f => { try { return f() || []; } catch(e){ return []; } };
+  const up = safe(() => DB.appointments.filter(a => a.date && a.date >= t && !a.cancelled).sort((a,b)=>(a.date+(a.time||"")).localeCompare(b.date+(b.time||""))));
+  const item = (txt, sub2, on) => ({txt, sub:sub2||"", on:on||""});
+  // المواعيد
+  const apptItems = up.filter(a => stepsDone(a) < STEPS.length).slice(0,6).map(a => item(a.client || "عميلة", shortDate(a.date) + " · الخطوة الجاية: " + nextShort(a), `showAppt('${jsq(a.id)}')`));
+  const pend = safe(() => DB.appointments.filter(a => !a.date && !a.cancelled));
+  if(pend.length) apptItems.push(item("بانتظار تحديد الموعد", AR(pend.length) + " موعد", `offGo('today',{today:'cal'})`));
+  // الأظافر والمساج
+  const isM = a => /مساج|massage/i.test(a.service||""), isN = a => /مانيكير|باديكير|أظافر|بولش|nail/i.test(a.service||"");
+  const svcItems = f => up.filter(f).slice(0,5).map(a => item(a.client || "عميلة", shortDate(a.date) + (a.time ? " " + niceTime(a.time) : "") + " · " + svcFull(String(a.service||"").replace(/^مشهورة:\s*/,"")), `showAppt('${jsq(a.id)}')`));
+  // القيفت كارد
+  const gl = safe(() => cliGifts());
+  const gUn = gl.filter(g => giftState(g) === "unsent"), gSoon = gl.filter(g => giftState(g) === "soon"), gVal = gl.filter(g => giftState(g) === "valid");
+  const giftItems = [...gUn.map(g => item("لازم ترسلينها: " + (g.to||""), g.no||"", `showGift('${jsq(g.id)}')`)), ...gSoon.map(g => item("قربت تنتهي: " + (g.to||""), (g.no||"") + " · باقي " + AR(Math.max(0,daysUntil(giftExp(g)))) + " يوم", `showGift('${jsq(g.id)}')`))].slice(0,6);
+  if(gVal.length) giftItems.push(item("قيفت كارد صالحة", AR(gVal.length) + " كارد", `offGo('clients',{clients:'gifts',gifts:'active'})`));
+  // المشاهير
+  const inf = safe(() => DB.influencers.filter(x => ["reply","wait","booked","done"].includes(infStatus(x))));
+  const stLab = s => (INF_ST.find(x => x[0] === s) || ["",""])[1];
+  const infItems = inf.slice(0,6).map(x => item(x.name || "", stLab(infStatus(x)), `showInf('${jsq(x.id)}')`));
+  if(inf.length > 6) infItems.push(item("وباقي المشاهير", AR(inf.length - 6) + " مشهورة", `offGo('influencers',{influencers:'active'})`));
+  // المتابعة (نرجع نكلمهم)
+  const cb = safe(() => cbWaiting());
+  const cbItems = cb.slice(0,6).map(x => item(x.name || "", "سألت " + (x.asked ? shortDate(x.asked) : ""), `showCallback('${jsq(x.id)}')`));
+  // الإدارة (مهامك)
+  const tk = safe(() => DB.tasks.filter(x => !isDone(x.done)).sort(byOrder));
+  const tkItems = tk.slice(0,6).map(x => item(x.title || x.name || x.text || "مهمة", isGen(x) ? "مهام عامة" : "مهام اليوم", `offGo('today',{today:'${isGen(x)?"general":"tasks"}'})`));
+  // المحتوى (حسب اليوم)
+  const wd = new Date().getDay(); const ct = [];
+  if(wd === 0) ct.push(item("ستوري انستقرام", "الأحد ستوري بس"));
+  else { ct.push(item("تيك توك اليوم", "مقطع أو صور")); ct.push(item("ستوري انستقرام", "اليوم")); if([6,2,4].includes(wd)) ct.push(item("بوست انستقرام", "يوم بوست")); }
+  const posts = safe(() => DB.content.filter(p => p.date && p.date >= t && p.status !== "posted").sort((a,b)=>String(a.date).localeCompare(b.date)));
+  posts.slice(0,3).forEach(p => ct.push(item(p.title || "بوست", shortDate(p.date), `offGo('content',{content:'${jsq(p.platform||"ig")}'})`)));
+  const weekN = up.filter(a => a.date <= we).length;
+  return {
+    rana: [item("مواعيد هالأسبوع", AR(weekN) + " موعد", `offGo('today',{today:'cal'})`), item("تنتظرك", AR(gUn.length + cb.length) + " (قيفت كارد ومتابعة)")],
+    rahaf: [item("مهام مفتوحة", AR(tk.length) + " مهمة", `offGo('today',{today:'tasks'})`), item("التقرير الشهري", "اضغطي وافتحيه", `openReport()`)],
+    content: ct, inf: infItems, cb: cbItems, appt: apptItems, ops: tkItems, gift: giftItems,
+    nails: svcItems(isN), mass: svcItems(a => isM(a) && !isN(a)),
+    stats: {week: weekN, gifts: gUn.length + gSoon.length, cb: cb.length, tasks: tk.length}
+  };
+}
+
+function offTeam(){
+  if(OFF.team) return OFF.team;
+  const T = [
+   {id:"rana",name:"رنا",role:"صاحبة نوفمبر",room:"boss",seat:[585,128],look:"rana",lines:["أراجع الأسبوع","شغل حلو يا بنات ✨","أشوف المواعيد"]},
+   {id:"rahaf",name:"رهف",role:"شريكة الإدارة",room:"boss",seat:[665,128],look:"rahaf",lines:["أراجع التقرير","أرتب المهام","كل شي تمام 💜"]},
+   {id:"content",name:"المحتوى",role:"كاتبة المحتوى",room:"content",seat:[95,118],col:"#8B7566",lines:["أكتب كابشن اليوم","أجهز الستوري","أرتب أفكار المحتوى"]},
+   {id:"inf",name:"المشاهير",role:"مسؤولة المشاهير",room:"mkt",seat:[330,118],col:"#9c7f86",lines:["أتابع المشاهير","أحدّث حالاتهن"]},
+   {id:"cb",name:"المتابعة",role:"نرجع نكلمهم",room:"mkt",seat:[430,118],col:"#a48a6e",lines:["أرتب قائمة المتابعة","أسجل اللي سألت"]},
+   {id:"appt",name:"المواعيد",role:"المواعيد والواتساب",room:"appt",seat:[870,118],col:"#8B7566",lines:["أراجع الخطوات","أشيك على الرسائل"]},
+   {id:"ops",name:"الإدارة",role:"مهامك اليومية والعامة",room:"ops",seat:[110,400],col:"#6f5d52",lines:["أرتب المهام","أسوي الجرد"]},
+   {id:"gift",name:"القيفت كارد",role:"القيفت كارد",room:"ops",seat:[200,440],col:"#b08c6a",lines:["أشيك على الصلاحية","أرتب الكروت"]},
+   {id:"nails",name:"الأظافر",role:"مواعيد الأظافر",room:"nails",seat:[360,372],col:"#b08c6a",lines:["أجهز أدوات المانيكير","أختار الألوان"]},
+   {id:"mass",name:"المساج",role:"مواعيد المساج",room:"mass",seat:[640,430],col:"#8B7566",lines:["أجهز الزيوت","السرير مرتب"]}
+  ];
+  T.forEach(t => Object.assign(t, {x:t.seat[0], y:t.seat[1], path:[], state:"work", at:t.room, until:0, sayUntil:0, say:""}));
+  return OFF.team = T;
+}
+
+function vOffice(){
+  const w = offWork(); const s = w.stats;
+  let h = `<div class="offstats">
+    <div class="box2"><b>${AR(s.week)}</b><span>مواعيد الأسبوع</span></div>
+    <div class="box2"><b>${AR(s.gifts)}</b><span>قيفت كارد تنتظر</span></div>
+    <div class="box2"><b>${AR(s.cb)}</b><span>نرجع نكلمهم</span></div>
+    <div class="box2"><b>${AR(s.tasks)}</b><span>مهام مفتوحة</span></div></div>`;
+  h += `<div class="box2 offstage"><svg id="offSvg" viewBox="-450 -150 1340 920" role="img" aria-label="مكتب نوفمبر"></svg></div>`;
+  h += `<div class="meta" style="text-align:center;margin:6px 0 10px">اضغطي على أي وحدة وشوفي وش عندها</div>`;
+  h += `<div class="box2" id="offCard" style="padding:12px 14px"></div>`;
+  h += `<div class="section-title"><h2>الفريق</h2></div><div class="box2" style="padding:2px 14px" id="offTeam"></div>`;
+  return h;
+}
+
+function offCardHtml(){
+  const w = offWork(), t = offTeam().find(x => x.id === OFF.sel) || offTeam()[0];
+  const list = w[t.id] || [];
+  return `<div style="font-family:Amiri,serif;font-size:24px;color:var(--violet);font-weight:700">${esc(t.name)}</div><div class="meta" style="margin-bottom:6px">${esc(t.role)} · ${esc(offRoom(t.room).name)}</div>` +
+    (list.length ? list.map(i => `<div class="lrow"${i.on ? ` onclick="${i.on}"` : ""}><div class="grow"><div class="nm">${esc(i.txt)}</div>${i.sub ? `<div class="sb">${esc(i.sub)}</div>` : ""}</div>${i.on ? `<span class="meta">‹</span>` : ""}</div>`).join("")
+      : `<div class="empty" style="padding:10px">ما عندها شي الحين ✓</div>`);
+}
+function offTeamHtml(){
+  const w = offWork();
+  return offTeam().map(t => { const n = (w[t.id] || []).length;
+    const st = t.state === "work" ? "على مكتبها" : t.state === "stay" ? (t.at === "rest" ? "في الاستراحة" : "في " + offRoom(t.at).name) : "تمشي";
+    return `<div class="lrow" onclick="offSelect('${t.id}')" style="${t.id===OFF.sel?"background:var(--cream);border-radius:10px":""}"><div class="grow"><div class="nm">${esc(t.name)}</div><div class="sb">${esc(t.role)} · ${st}</div></div>${n ? `<span class="tag gold">${AR(n)}</span>` : `<span class="tag ok">✓</span>`}</div>`; }).join("");
+}
+function offSelect(id){ OFF.sel = id; const c = $("#offCard"); if(c) c.innerHTML = offCardHtml(); const tm = $("#offTeam"); if(tm) tm.innerHTML = offTeamHtml(); (OFF.team||[]).forEach(t => t.ring && t.ring.setAttribute("opacity", t.id === id ? 1 : 0)); }
+
+function officeMount(){
+  const svg = $("#offSvg"); if(!svg) return;
+  const NS = "http://www.w3.org/2000/svg", C = OFF_C, S = OFF_S, P = offP;
+  const pts = a => a.map(p => P(...p).map(n => n.toFixed(1)).join(",")).join(" ");
+  const el = (tg, at={}, par) => { const e = document.createElementNS(NS, tg); for(const k in at) e.setAttribute(k, at[k]); if(par) par.appendChild(e); return e; };
+  const gFloor = el("g",{},svg), gObj = el("g",{},svg), gTop = el("g",{},svg); const objs = [];
+  const poly = (par, arr, fill, stroke) => el("polygon",{points:pts(arr),fill,stroke:stroke||"none","stroke-width":1},par);
+  const box = (x,y,z,w,d,h,top,side,front) => { const g = el("g");
+    poly(g,[[x+w,y,z],[x+w,y+d,z],[x+w,y+d,z+h],[x+w,y,z+h]],side);
+    poly(g,[[x,y+d,z],[x+w,y+d,z],[x+w,y+d,z+h],[x,y+d,z+h]],front||side);
+    poly(g,[[x,y,z+h],[x+w,y,z+h],[x+w,y+d,z+h],[x,y+d,z+h]],top); return g; };
+  const add = (g,k) => { objs.push({k,g}); return g; };
+  poly(gFloor,[[0,0],[1000,0],[1000,480],[0,480]],"#ece3d6","#d9ccbb");
+  OFF_ROOMS.forEach(r => poly(gFloor,[[r.x,r.y],[r.x+r.w,r.y],[r.x+r.w,r.y+r.d],[r.x,r.y+r.d]],r.tint));
+  poly(gFloor,[[0,200],[1000,200],[1000,280],[0,280]],"#e6dccd");
+  poly(gFloor,[[0,0,0],[1000,0,0],[1000,0,90],[0,0,90]],"#efe7dc","#d9ccbb");
+  poly(gFloor,[[0,0,0],[0,480,0],[0,480,90],[0,0,90]],"#e3d7c6","#d9ccbb");
+  for(let i=0;i<8;i++){ const x = 40+i*122; poly(gFloor,[[x,0,32],[x+70,0,32],[x+70,0,74],[x,0,74]],"#dfe8ec","#cfc3b3"); }
+  for(let i=0;i<3;i++){ const y = 50+i*160; poly(gFloor,[[0,y,34],[0,y+80,34],[0,y+80,70],[0,y,70]],"#f8f3ec","#cfc3b3"); }
+  OFF_ROOMS.forEach(r => { const [sx,sy] = P(r.x+125, r.y+r.d-48); const tx = el("text",{x:sx,y:sy,"text-anchor":"middle",fill:"#8B7566","font-size":15,"font-weight":600,transform:`translate(${sx},${sy}) matrix(${C},${S},${-C},${S},0,0) translate(${-sx},${-sy})`},gFloor); tx.textContent = r.name; });
+  [[560,40,140,110,"#ecd9e6"],[790,320,170,130,"#e3e8da"],[530,320,190,140,"#efe2d2"]].forEach(([x,y,w,d,c]) => poly(gFloor,[[x,y],[x+w,y],[x+w,y+d],[x,y+d]],c));
+  const W="#f7f2ea",WS="#d8cab8",WF="#e6dacb";
+  [250,500,750].forEach(x => { add(box(x-3,0,0,6,200,34,W,WS,WF),x+100); add(box(x-3,280,0,6,200,34,W,WS,WF),x+380); });
+  OFF_ROOMS.forEach(r => { const y = r.y < 200 ? 197 : 280; add(box(r.x,y,0,95,6,34,W,WS,WF),r.x+47+y); add(box(r.x+155,y,0,95,6,34,W,WS,WF),r.x+200+y); });
+  const desk = (x,y,laptop=true) => { const g = box(x,y,0,80,40,30,"#fffdf8","#d9cbb9","#e8dccb"); if(laptop){ g.appendChild(box(x+26,y+8,30,26,18,2,"#cfc6bd","#b9aea3")); el("polygon",{points:pts([[x+26,y+8,32],[x+52,y+8,32],[x+52,y+8,50],[x+26,y+8,50]]),fill:"#3a2d42"},g); } return add(g,x+y+40); };
+  const plant = (x,y) => { const g = box(x,y,0,16,16,16,"#c9b8a4","#b19f8b"); const [sx,sy] = P(x+8,y+8,30); el("circle",{cx:sx,cy:sy,r:13,fill:"#8fa37f"},g); el("circle",{cx:sx-6,cy:sy-8,r:9,fill:"#a3b693"},g); return add(g,x+y+16); };
+  desk(60,70); desk(140,70,false); plant(20,20); add(box(200,20,0,36,20,70,"#d9c7b0","#bfa98f","#cdb89e"),240);
+  desk(290,70); desk(390,70); plant(460,160);
+  // مكتب رنا ورهف: مكتب كبير + لابتوبين + كنبة صغيرة + ورد
+  { const g = box(540,60,0,170,44,30,"#fffdf8","#d9cbb9","#e8dccb"); [555,645].forEach(x => { g.appendChild(box(x+10,68,30,26,18,2,"#cfc6bd","#b9aea3")); el("polygon",{points:pts([[x+10,68,32],[x+36,68,32],[x+36,68,50],[x+10,68,50]]),fill:"#3a2d42"},g); }); add(g,680); }
+  { const g = box(700,20,0,18,18,30,"#c8a26a","#a9864f"); const [a,b] = P(709,29,44); [[-6,-2,"#d9a3c0"],[5,-4,"#c9a0dc"],[0,-10,"#e8b8cf"]].forEach(([dx,dy,c]) => el("circle",{cx:a+dx,cy:b+dy,r:6,fill:c},g)); add(g,720); }
+  add(box(720,8,0,22,6,70,"#fff","#ddd2c4"),730);
+  desk(830,70); plant(960,30);
+  desk(70,350); desk(160,380); add(box(20,300,0,40,26,80,"#d9c7b0","#bfa98f","#cdb89e"),330);
+  add(box(300,320,0,90,40,30,"#ffffff","#e3dbd1","#efe9e2"),680);
+  { const g = el("g"); const [a,b] = P(375,330,30); el("line",{x1:a,y1:b,x2:a,y2:b-34,stroke:"#cfc6bd","stroke-width":3},g); el("ellipse",{cx:a-6,cy:b-36,rx:12,ry:5,fill:"#fff",stroke:"#ddd"},g); add(g,706); }
+  plant(460,300);
+  add(box(560,350,0,150,56,32,"#fbf7f1","#e0d3c3","#efe4d6"),930); add(box(560,350,32,150,56,3,"#d8c3a5","#c8ae8a"),934);
+  { const g = box(540,310,0,30,26,24,"#c8a26a","#a9864f"); const [a,b] = P(555,323,30); el("circle",{cx:a,cy:b,r:5,fill:"#ffd98a"},g); add(g,875); }
+  add(box(800,330,0,150,36,22,"#a48a78","#8B7566","#977e6c"),1130); add(box(800,330,22,150,10,20,"#b59b88","#8B7566"),1128);
+  add(box(840,400,0,70,34,16,"#fffdf8","#d9cbb9"),1257); plant(970,440); plant(780,300);
+
+  // الشخصيات
+  const team = offTeam(), work = offWork();
+  team.forEach(t => {
+    const g = el("g",{style:"cursor:pointer"}); const b = el("g",{},g);
+    el("ellipse",{cx:0,cy:0,rx:14,ry:6,fill:"rgba(80,60,45,.18)"},g);
+    const boss = t.look === "rana" || t.look === "rahaf";
+    const cloth = t.look === "rana" ? "#e9a6bd" : t.look === "rahaf" ? "#b48db6" : "#fff";
+    const skin = boss ? "#ecc4a4" : "#d9a97f";
+    // شعر طويل ورا الراس
+    if(t.look === "rana"){ el("path",{d:"M-12,-58 Q-16,-40 -12,-28 Q-8,-34 -9,-44 M12,-58 Q16,-40 12,-28 Q8,-34 9,-44",fill:"none",stroke:"#8a6440","stroke-width":7,"stroke-linecap":"round"},b);
+      el("path",{d:"M-12,-58 Q-16,-40 -12,-28 M12,-58 Q16,-40 12,-28",fill:"none",stroke:"#e6c27c","stroke-width":2.5,"stroke-linecap":"round"},b); }
+    if(t.look === "rahaf"){ [[-11,-52],[-12,-44],[-11,-37],[11,-52],[12,-44],[11,-37]].forEach(([x,y],i) => el("circle",{cx:x,cy:y,r:4.4,fill:i%2?"#e8c680":"#8a6440"},b)); }
+    el("rect",{x:-7,y:-20,width:5,height:20,rx:2,fill:boss?"#f3e3dc":"#5b4a40"},b); el("rect",{x:2,y:-20,width:5,height:20,rx:2,fill:boss?"#f3e3dc":"#5b4a40"},b);
+    el("path",{d:boss ? "M-13,-14 Q-13,-42 0,-44 Q13,-42 13,-14 Z" : "M-12,-18 Q-13,-42 0,-44 Q13,-42 12,-18 Z",fill:cloth,stroke:boss?"none":"#e2d8cc"},b);
+    if(!boss){ el("path",{d:"M-2,-44 L4,-20",stroke:t.col,"stroke-width":2.5,fill:"none"},b); el("line",{x1:-12,y1:-19,x2:12,y2:-19,stroke:t.col,"stroke-width":2.5},b); }
+    el("circle",{cx:0,cy:-54,r:10,fill:skin},b); el("circle",{cx:-3.5,cy:-53,r:1.2,fill:"#3a2a24"},b); el("circle",{cx:3.5,cy:-53,r:1.2,fill:"#3a2a24"},b); el("path",{d:"M-3,-49 Q0,-47 3,-49",stroke:"#a0604a","stroke-width":1.2,fill:"none","stroke-linecap":"round"},b);
+    if(t.look === "rana"){ el("path",{d:"M-11,-52 Q-12,-67 0,-67 Q12,-67 11,-52 Q8,-61 2,-62 Q-6,-60 -11,-52Z",fill:"#8a6440"},b); el("path",{d:"M-7,-63 Q-2,-66 3,-64 M4,-65 Q8,-62 9,-57",stroke:"#e6c27c","stroke-width":2,fill:"none","stroke-linecap":"round"},b); }
+    else if(t.look === "rahaf"){ [[-9,-60],[-4,-65],[2,-66],[8,-62],[11,-56],[-11,-54]].forEach(([x,y],i) => el("circle",{cx:x,cy:y,r:4.6,fill:i%2?"#e8c680":"#8a6440"},b)); }
+    else { el("path",{d:"M-10,-55 Q-10,-66 0,-66 Q10,-66 10,-55 Q7,-61 0,-61 Q-7,-61 -10,-55Z",fill:"#2d211c"},b); el("circle",{cx:0,cy:-68,r:5.5,fill:"#2d211c"},b); }
+    t.ring = el("ellipse",{cx:0,cy:0,rx:20,ry:9,fill:"none",stroke:"#C8A26A","stroke-width":2.5,opacity:t.id===OFF.sel?1:0},g);
+    const ov = el("g",{style:"cursor:pointer"},gTop);
+    const tag = el("g",{transform:"translate(0,-118)"},ov); const tr = el("rect",{y:-10,height:20,rx:10,fill:boss?"#C8A26A":"#261732"},tag);
+    const tt = el("text",{"text-anchor":"middle",y:4.5,fill:"#fff","font-size":boss?13:11,"font-weight":600},tag); tt.textContent = t.name;
+    const n = (work[t.id] || []).length;
+    if(n && !boss){ const bd = el("g",{transform:"translate(0,-118)"},ov); t.badge = bd; }
+    const bub = el("g",{opacity:0,transform:"translate(0,-30)"},ov); const br = el("rect",{y:-138,height:30,rx:12,fill:"#fff",stroke:"#DCCBB4"},bub);
+    const bt = el("text",{"text-anchor":"middle",y:-118,fill:"#2E2430","font-size":13,"font-weight":600},bub); el("path",{d:"M-6,-109 L0,-101 L6,-109Z",fill:"#fff"},bub);
+    Object.assign(t,{g,b,ov,tr,tt,bub,br,bt,n});
+    [g,ov].forEach(e => e.addEventListener("click", () => offSelect(t.id)));
+    objs.push({k:0,g,t});
+    // أول جملة من شغلها الحقيقي
+    const real = (work[t.id] || []).map(i => i.txt);
+    t.real = real;
+  });
+  const sizeT = () => team.forEach(t => { const w = t.tt.getComputedTextLength() + 20; t.tr.setAttribute("x", -w/2); t.tr.setAttribute("width", w);
+    if(t.badge && !t.badge.firstChild){ el("circle",{cx:w/2+4,cy:-8,r:9,fill:"#C8A26A"},t.badge); const x = el("text",{x:w/2+4,y:-4,"text-anchor":"middle",fill:"#fff","font-size":11,"font-weight":700},t.badge); x.textContent = AR(t.n); } });
+  sizeT(); document.fonts && document.fonts.ready.then(sizeT);
+  const say = (t, txt, ms) => { t.sayUntil = performance.now() + ms; t.bt.textContent = txt; const w = t.bt.getComputedTextLength() + 26; t.br.setAttribute("x", -w/2); t.br.setAttribute("width", w); };
+  const pt = (x,y) => ({x,y});
+  const route = (from, to, dest) => { const a = offRoom(from), b = offRoom(to), p = []; if(a !== b) p.push(pt(a.door[0],a.door[1]), pt(a.door[0],OFF_CORR), pt(b.door[0],OFF_CORR), pt(b.door[0],b.door[1])); p.push(pt(...dest)); return p; };
+  const spots = {boss:[[600,165],[640,170],[690,160]], rest:[[850,385],[900,385],[830,455]]};
+  const rnd = a => a[Math.floor(Math.random()*a.length)];
+  function errand(t){
+    const r = Math.random(); let room, dest, txt;
+    const boss = t.id === "rana" || t.id === "rahaf";
+    if(boss){ const o = rnd(team.filter(x => x.id !== "rana" && x.id !== "rahaf")); room = o.room; dest = [o.seat[0]+30, o.seat[1]+16]; txt = "أمر على " + o.name; }
+    else if(r < .35){ room = "boss"; dest = rnd(spots.boss); txt = "رايحة لرنا ورهف"; }
+    else if(r < .6 || !t.n){ room = "rest"; dest = rnd(spots.rest); txt = "استراحة قهوة"; }
+    else { const o = rnd(team.filter(x => x !== t)); room = o.room; dest = [o.seat[0]+28, o.seat[1]+14]; txt = "أسلّم ملف لـ" + o.name; }
+    t.path = route(t.at, room, dest); t.dest = room; t.state = "walk"; say(t, txt, 2600);
+  }
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  cancelAnimationFrame(OFF.raf);
+  let last = performance.now(), nextErr = 1200, uiT = 1;
+  function frame(now){
+    if(!svg.isConnected) return;
+    const dt = Math.min(.05, (now - last) / 1000); last = now; nextErr -= dt * 1000;
+    if(nextErr < 0){ nextErr = 2400 + Math.random() * 2200;
+      const idle = team.filter(t => t.state === "work" && now > t.until);
+      if(idle.length && team.filter(t => t.state !== "work").length < 3) errand(rnd(idle));
+      const w = team.filter(t => t.state === "work" && now > t.sayUntil);
+      if(w.length){ const t = rnd(w); const pool = (t.real && t.real.length && Math.random() < .6) ? t.real.map(x => x.length > 28 ? x.slice(0,27) + "…" : x) : t.lines; say(t, rnd(pool), 3200); } }
+    team.forEach(t => {
+      if(t.path.length){ const p = t.path[0], dx = p.x - t.x, dy = p.y - t.y, dist = Math.hypot(dx,dy), sp = reduce ? 9999 : 70 * dt;
+        if(dist <= sp){ t.x = p.x; t.y = p.y; t.path.shift();
+          if(!t.path.length){ if(t.state === "walk"){ t.state = "stay"; t.at = t.dest; t.until = now + 4500 + Math.random()*3000; if(t.at === "rest") say(t, "قهوة وأرجع ✨", 3000); else if(t.at === "boss" && t.id !== "rana" && t.id !== "rahaf") say(t, "جبت لكم التحديث", 3000); }
+            else { t.state = "work"; t.at = t.room; t.until = now + 4000; } } }
+        else { t.x += dx/dist*sp; t.y += dy/dist*sp; } }
+      else if(t.state === "stay" && now > t.until){ t.path = route(t.at, t.room, t.seat); t.dest = t.room; t.state = "back"; }
+      const [sx, sy] = P(t.x, t.y); const bob = t.path.length && !reduce ? Math.abs(Math.sin(now/110)) * 3 : 0;
+      const tf = `translate(${sx.toFixed(1)},${sy.toFixed(1)})`;
+      t.g.setAttribute("transform", tf + " scale(1.35)"); t.ov.setAttribute("transform", tf); t.b.setAttribute("transform", `translate(0,${-bob})`);
+      t.bub.setAttribute("opacity", now < t.sayUntil ? 1 : 0);
+    });
+    objs.forEach(o => { if(o.t) o.k = o.t.x + o.t.y + 2; });
+    objs.sort((a,b) => a.k - b.k).forEach(o => gObj.appendChild(o.g));
+    uiT -= dt; if(uiT < 0){ uiT = 1.5; const tm = $("#offTeam"); if(tm) tm.innerHTML = offTeamHtml(); }
+    OFF.raf = requestAnimationFrame(frame);
+  }
+  $("#offCard").innerHTML = offCardHtml(); $("#offTeam").innerHTML = offTeamHtml();
+  const st = svg.parentElement; if(st.scrollWidth > st.clientWidth){ st.scrollLeft = OFF.sl != null ? OFF.sl : -(st.scrollWidth - st.clientWidth) * 0.45; st.onscroll = () => { OFF.sl = st.scrollLeft; }; }
+  OFF.raf = requestAnimationFrame(frame);
+}
+
 function attention(appts, t){
   let h = "";
   // مواعيد بانتظار تحديد اليوم والوقت
@@ -2584,7 +2826,7 @@ function saveRepSet(){
 /* ---------- تشغيل ---------- */
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2026-12-28a";
+const BUILD = "2027-01-02a";
 let lastVerCheck = 0, newBuild = "";
 async function hardRefresh(){
   const b = $("#refbtn"); if(b.classList.contains("spin")) return; b.classList.add("spin");
