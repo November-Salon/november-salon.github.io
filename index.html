@@ -263,6 +263,7 @@ input.inp[type=date],input.inp[type=time]{-webkit-appearance:none;appearance:non
 .statusbar button.on{background:var(--taupe);border-color:var(--taupe);color:#fff}
 .statusbar button.past{background:var(--beige);color:var(--taupe);border-color:var(--beige)}
 @media not all and (min-width:900px) and (pointer:fine){#offFull .appsw,.ofside nav button:last-child{display:none}}
+.ofhours{display:inline-block;margin-top:8px;font-size:13px;color:var(--taupe);background:rgba(231,217,198,.45);border:1px solid var(--line);border-radius:99px;padding:4px 12px}
 </style>
 </head>
 <body>
@@ -875,7 +876,7 @@ function officeMount(){
   f.innerHTML = `<div class="ofx"><aside class="ofside"><img src="${logo}" alt="November Home Salon">
     <nav>${nav.map(([l,on],i) => `<button class="${i?"":"on"}" ${on?`onclick="${on}"`:""}>${l}</button>`).join("")}</nav>
     <div class="ofsf">مكتب نوفمبر<br>فريقك يشتغل معك</div></aside>
-    <main class="ofmain"><header class="ofhead"><div><h1 id="ofHello"></h1><div class="ofdate" id="ofDate"></div></div>
+    <main class="ofmain"><header class="ofhead"><div><h1 id="ofHello"></h1><div class="ofdate" id="ofDate"></div><div class="ofhours">🕑 أوقات الدوام: الاثنين إلى السبت، من ٢ الظهر إلى ١١ الليل · الأحد إجازة</div></div>
       <div class="ofhr"><div class="appsw"><span class="on">نوفمبر ✨</span><a href="https://rallharthi7-cloud.github.io/Brain-Dump/">Brain Dump 🧠</a></div><div class="ofclock" id="ofClock"></div><button class="btn ghost" onclick="offClose()">✕ رجوع</button></div></header>
     <div class="ofstats" id="ofStats"></div>
     <div class="oftop"><div class="ofstack"><section class="ofcard" id="ofAppts"></section><section class="ofcard" id="ofDecide"></section></div><section class="ofcard ofmini" id="ofCal"></section></div>
@@ -3045,7 +3046,7 @@ function saveRepSet(){
 if(location.hash === "#office" || (innerWidth >= 900 && matchMedia("(pointer:fine)").matches)){ tab = "today"; sub.today = "office"; try{ history.replaceState(null, "", location.pathname); }catch(e){} }
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2027-01-02m";
+const BUILD = "2027-01-02n";
 let lastVerCheck = 0, newBuild = "";
 async function hardRefresh(){
   const b = $("#refbtn"); if(b.classList.contains("spin")) return; b.classList.add("spin");
