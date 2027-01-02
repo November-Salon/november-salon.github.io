@@ -263,6 +263,17 @@ input.inp[type=date],input.inp[type=time]{-webkit-appearance:none;appearance:non
 .statusbar button.on{background:var(--taupe);border-color:var(--taupe);color:#fff}
 .statusbar button.past{background:var(--beige);color:var(--taupe);border-color:var(--beige)}
 .ofhours{display:inline-block;margin-top:8px;font-size:13px;color:var(--taupe);background:rgba(231,217,198,.45);border:1px solid var(--line);border-radius:99px;padding:4px 12px}
+.twst{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.twsc{background:#fff;border:1px solid var(--line);border-radius:14px;padding:8px 10px}.twsc b{display:block;font-size:20px}.twsc span{font-size:12px;color:var(--muted)}
+.twsc.gold{border-color:#d9bf8f}.twsc.ok b{color:#5f8a64}.twsc.r b{color:#b05a5a}
+.twrev{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}.twcard{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column}
+.twcard img,.twph{width:100%;aspect-ratio:4/5;object-fit:cover;display:block;background:var(--beige)}.twph{display:grid;place-items:center;font-size:44px;aspect-ratio:16/9}
+.twb{padding:10px 12px 4px}.twb .nm{font-weight:700}.twb .sb{font-size:12.5px;color:var(--muted);margin:2px 0 6px}.twbtn{display:flex;gap:6px;padding:8px 12px 12px;margin-top:auto}.twbtn .btn{flex:1}
+.twemp{display:flex;flex-direction:column;gap:8px}.twe{display:grid;grid-template-columns:200px 1fr;gap:10px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.twen b{display:block}.twen span{font-size:12px;color:var(--muted)}.twchips{display:flex;flex-wrap:wrap;gap:6px}
+.twchip{border:1px solid var(--line);background:var(--cream,#F5F1EB);border-radius:99px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer;display:flex;gap:8px;align-items:center}.twchip i{font-style:normal;font-size:11px;color:var(--muted)}
+.twchip.gold{border-color:#d9bf8f;background:#fbf3e4}.twchip.ok{opacity:.7}.twchip.r{border-color:#e3b3b3}.twchip.b{border-color:#c9bfd6}
+.twchain{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 10px;font-size:13px}.twchain span{background:var(--beige);border-radius:99px;padding:4px 10px}.twchain i{font-style:normal;color:var(--muted)}
+@media(max-width:700px){.twst{grid-template-columns:repeat(3,minmax(0,1fr))}.twe{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -393,7 +404,7 @@ occasions: [
  ["2027-11-26","الجمعة البيضاء","عروض نوفمبر"]
 ].map(([date,name,note],i)=>({id:"occ-"+i,date,name,note})),
 
-appointments:[], clients:[], content:[], ideas:[], influencers:[], gifts:[], infmedia:[], giftmeta:[], infloc:[], infstate:[], repset:[], callback:[]
+appointments:[], clients:[], content:[], ideas:[], influencers:[], gifts:[], infmedia:[], giftmeta:[], infloc:[], infstate:[], repset:[], callback:[], teamtasks:[]
 };
 
 /* ---------- المخزن والمزامنة ---------- */
@@ -725,7 +736,9 @@ function offWork(){
   return {
     rahaf: [item("مواعيد هالأسبوع", AR(weekN) + " موعد", `offGo('today',{today:'cal'})`), item("تنتظرك", AR(gUn.length + cb.length) + " (قيفت كارد ومتابعة)")],
     rana: [item("مهام مفتوحة", AR(tk.length) + " مهمة", `offGo('today',{today:'tasks'})`), item("التقرير الشهري", "اضغطي وافتحيه", `openReport()`)],
-    content: ct, inf: infItems, cb: cbItems, appt: apptItems, ops: tkItems, gift: giftItems,
+    ...(() => { const L = safe(() => teamTasks()), o = {}; Object.keys(TEAM_R).forEach(k => o[k] = L.filter(x => x.emp === k && x.status !== "done").map(x => item(x.title, TEAM_ST[x.status||"wait"][0], `teamShow('${jsq(x.id)}')`)));
+      o.pub = o.pub.concat(ct); return o; })(),
+    inf: infItems, cb: cbItems, appt: apptItems, ops: tkItems, gift: giftItems,
     nails: svcItems(isN), mass: svcItems(a => isM(a) && !isN(a)),
     stats: {week: weekN, gifts: gUn.length + gSoon.length, cb: cb.length, tasks: tk.length}
   };
@@ -736,7 +749,12 @@ function offTeam(){
   const T = [
    {id:"rahaf",name:"رهف",role:"صاحبة صالون نوفمبر",room:"boss",seat:[585,128],look:"rahaf",lines:["أراجع الأسبوع","شغل حلو يا بنات ✨","أشوف المواعيد"]},
    {id:"rana",name:"رنا",role:"صاحبة صالون نوفمبر",room:"boss",seat:[665,128],look:"rana",lines:["أراجع التقرير","أرتب المهام","كل شي تمام 💜"]},
-   {id:"content",name:"المحتوى",role:"كاتبة المحتوى",room:"content",seat:[95,118],col:"#8B7566",lines:["أكتب كابشن اليوم","أجهز الستوري","أرتب أفكار المحتوى"]},
+   {id:"mgr",name:"المديرة",role:"مديرة المحتوى",room:"content",seat:[95,118],col:"#6f5d52",lines:["أخطط الأسبوع","أراجع الشغل","ما يطلع شي تحت ٨ 💜"]},
+   {id:"writer",name:"الكاتبة",role:"كاتبة النصوص",room:"content",seat:[175,118],col:"#8B7566",lines:["أكتب الهوكات","أجهز الكابشن"]},
+   {id:"design",name:"المصممة",role:"المصممة",room:"content",seat:[55,168],col:"#b08c6a",lines:["أصمم البوست","أرتب الكاروسيل"]},
+   {id:"motion",name:"الموشن",role:"صانعة الموشن",room:"content",seat:[185,168],col:"#9c7f86",lines:["أكتب سكربت الفيديو","أرتب المشاهد"]},
+   {id:"pub",name:"النشر",role:"مسؤولة النشر",room:"mkt",seat:[305,172],col:"#a48a6e",lines:["أجهز الهاشتاقات","أحدد وقت النشر"]},
+   {id:"analyst",name:"المحللة",role:"محللة المنافسين",room:"mkt",seat:[425,172],col:"#8B7566",lines:["أشوف وش يتفاعلون عليه","ما أخترع أرقام"]},
    {id:"inf",name:"المشاهير",role:"مسؤولة المشاهير",room:"mkt",seat:[330,118],col:"#9c7f86",lines:["أتابع المشاهير","أحدّث حالاتهن"]},
    {id:"cb",name:"المتابعة",role:"نرجع نكلمهم",room:"mkt",seat:[430,118],col:"#a48a6e",lines:["أرتب قائمة المتابعة","أسجل اللي سألت"]},
    {id:"appt",name:"المواعيد",role:"المواعيد والواتساب",room:"appt",seat:[870,118],col:"#8B7566",lines:["أراجع الخطوات","أشيك على الرسائل"]},
@@ -761,6 +779,7 @@ function offExtra(){
   safe(() => DB.appointments.filter(a => a.date && a.date < t && a.date >= addDays(t,-14) && (!a.s_closed || !a.s_review))).forEach(a =>
     dec.push({txt:(a.client||"عميلة") + ": ناقص " + [!a.s_closed && "القفل في فريشا", !a.s_review && "رسالة التقييم"].filter(Boolean).join(" و"), sub:shortDate(a.date), on:`showAppt('${jsq(a.id)}')`, k:0}));
   const dueP = safe(() => DB.appointments.filter(a => a.cancelled && !a.date && a.cKind === "postponed" && a.followUp && a.followUp <= t));
+  try{ teamTasks().filter(t => t.status === "review").forEach(t => dec.push({txt:"اعتمدي: " + t.title, sub:(TEAM_R[t.emp]||"") + " · " + AR(t.score) + "/١٠", on:`teamShow('${jsq(t.id)}')`, k:0})); }catch(e){}
   dueP.forEach(a => dec.push({txt:"مؤجلة تابعيها: " + (a.client||""), sub:shortDate(a.followUp), on:`offGo('clients',{clients:'cancel',off:'postponed'})`, k:3}));
   dec.sort((a,b) => a.k - b.k);
   // الأسبوع (محتوى + مواعيد)
@@ -851,6 +870,7 @@ function offPanels(){
     <button class="btn soft block" style="margin-top:10px" onclick="openReport()">التقرير الشهري</button><div class="meta" style="margin-top:6px">الدخل الكامل في فريشا</div>`);
   set("ofPerson", `<h3 class="ofh">مين هنا؟</h3>` + offCardHtml());
   set("ofTeam", offTeamHtml());
+  set("ofFlow", teamFlowHtml());
   set("ofCal", offCalHtml());
   { const up = (DB.appointments||[]).filter(a => a.date && a.date >= t && a.date <= addDays(t, 7) && !a.cancelled).sort((a,b) => (a.date+(a.time||"")).localeCompare(b.date+(b.time||"")));
     const pend = (DB.appointments||[]).filter(a => !a.date && !a.cancelled).length; let last = "";
@@ -867,7 +887,76 @@ function offTick(){ const d = new Date(), h = d.getHours(); const g = $("#ofHell
   $("#ofDate").textContent = DAYS[d.getDay()] + " " + AR(d.getDate()) + " " + MONTHS[d.getMonth()] + " " + AR(d.getFullYear()) + hj;
   $("#ofClock").textContent = niceTime(pad(h) + ":" + pad(d.getMinutes())); }
 
+/* ---------- فريق المحتوى: مهام حقيقية يجهزها Claude كل سبت، ورنا ورهف يعتمدن ---------- */
+const TEAM_R = {mgr:"مديرة المحتوى", writer:"كاتبة النصوص", design:"المصممة", motion:"صانعة الموشن", pub:"مسؤولة النشر", analyst:"محللة المنافسين"};
+const TEAM_D = {mgr:"تخطط الأسبوع وتراجع الشغل قبل ما يوصلك", writer:"تكتب الهوكات والكابشن", design:"تصمم البوستات والكاروسيل", motion:"تكتب سكربت الفيديو ومشاهده", pub:"تجهز الكابشن والهاشتاقات ووقت النشر", analyst:"تطلع أكثر محتوى تفاعلًا عند المنافسين"};
+const TEAM_ST = {wait:["بالانتظار","g"], doing:["قيد التنفيذ","b"], review:["بانتظار مراجعتك","gold"], done:["منجزة","ok"], edit:["طلبتي تعديل","r"]};
+let TEAMJ = store.get("nov_teamj", {tasks:[]});
+async function teamFetch(){ try{ const r = await fetch("team/tasks.json?v=" + Date.now(), {cache:"no-store"}); if(!r.ok) return; const j = await r.json(); TEAMJ = j; store.set("nov_teamj", j); if($("#ofFlow")) offPanels(); }catch(e){} }
+function teamTasks(){
+  const ov = {}; (DB.teamtasks||[]).forEach(x => ov[x.id] = x);
+  const L = (TEAMJ.tasks||[]).map(t => { const o = ov[t.id]; const m = {...t}; if(o){ if(o.status) m.status = o.status; if(o.note) m.note = o.note; if(o.at) m.at = o.at; } if(m.status === "review" && (+m.score||0) < 8) m.status = "doing"; return m; });
+  (DB.teamtasks||[]).forEach(x => { if(x.title && !L.some(t => t.id === x.id)) L.push({...x}); });
+  return L;
+}
+const teamT = id => teamTasks().find(t => t.id === id);
+function teamFlowHtml(){
+  const L = teamTasks(), rev = L.filter(t => t.status === "review");
+  const cnt = k => L.filter(t => t.status === k).length;
+  return `<div class="ofoh"><h2>فريق المحتوى</h2><button class="btn soft sm" onclick="teamAdd()">+ مهمة لموظفة</button></div>
+    <div class="meta" style="margin:-4px 0 12px">يشتغلون كل سبت، وكل شغل يمر على المديرة، وما يوصلك شي تقييمه تحت ٨ من ١٠. ما ينشرون شي باسمك.</div>
+    <div class="twst">${Object.entries(TEAM_ST).map(([k,[l,c]]) => `<div class="twsc ${c}"><b>${AR(cnt(k))}</b><span>${l}</span></div>`).join("")}</div>
+    <h3 class="ofh" style="margin-top:14px">بانتظار مراجعتك <span class="tag ${rev.length?"gold":"ok"}">${rev.length ? AR(rev.length) : "✓"}</span></h3>
+    ${rev.length ? `<div class="twrev">${rev.map(t => `<div class="twcard" onclick="teamShow('${jsq(t.id)}')">${t.img ? `<img src="${esc(t.img)}" alt="" loading="lazy">` : `<div class="twph">${t.kind === "video" ? "🎬" : "📝"}</div>`}
+      <div class="twb"><div class="nm">${esc(t.title)}</div><div class="sb">${esc(TEAM_R[t.emp]||"")}${t.day ? " · " + niceDate(t.day) : ""}</div><span class="tag gold">${AR(t.score)}/١٠</span></div>
+      <div class="twbtn" onclick="event.stopPropagation()"><button class="btn sm" onclick="teamApprove('${jsq(t.id)}')">✓ اعتمدي</button><button class="btn sm ghost" onclick="teamEdit('${jsq(t.id)}')">✏️ عدّلي</button></div></div>`).join("")}</div>`
+      : `<div class="empty" style="padding:12px">ما فيه شي ينتظر مراجعتك ✓</div>`}
+    <h3 class="ofh" style="margin-top:16px">الموظفات ومهامهن</h3>
+    <div class="twemp">${Object.keys(TEAM_R).map(k => { const mine = L.filter(t => t.emp === k);
+      return `<div class="twe"><div class="twen"><b>${TEAM_R[k]}</b><span>${TEAM_D[k]}</span></div><div class="twchips">${mine.length ? mine.map(t => `<button class="twchip ${TEAM_ST[t.status||"wait"][1]}" onclick="teamShow('${jsq(t.id)}')">${esc(t.title)}<i>${TEAM_ST[t.status||"wait"][0]}</i></button>`).join("") : `<span class="meta">ما عندها مهام</span>`}</div></div>`; }).join("")}</div>`;
+}
+function teamShow(id){
+  const t = teamT(id); if(!t) return; const [sl, sc] = TEAM_ST[t.status||"wait"];
+  const blk = (h, b) => b ? `<div class="card"><div class="meta" style="font-weight:700;margin-bottom:6px">${h}</div><div style="white-space:pre-wrap;line-height:1.8">${esc(b)}</div></div>` : "";
+  openSheet(`<h2>${esc(t.title)}</h2><div class="meta" style="margin-bottom:10px">${esc(TEAM_R[t.emp]||"")} · <span class="tag ${sc}">${sl}</span>${t.day ? " · ينزل " + niceDate(t.day) + (t.time ? " " + niceTime(t.time) : "") : ""}${t.score ? ` · <span class="tag gold">${AR(t.score)}/١٠</span>` : ""}</div>
+    ${t.chain ? `<div class="twchain">${t.chain.map(k => `<span>${TEAM_R[k]}</span>`).join("<i>←</i>")}<i>←</i><span>أنتِ</span></div>` : ""}
+    ${t.img ? `<img src="${esc(t.img)}" alt="" style="width:100%;border-radius:16px;margin:6px 0 10px;display:block">` : ""}
+    ${t.note ? blk("ملاحظتك", t.note) : ""}${blk(t.kind === "plan" ? "الخطة" : "الفكرة", t.brief)}
+    ${t.hooks ? blk("خيارات الهوك", t.hooks.map((h,i) => AR(i+1) + ". " + h).join("\n")) : ""}${blk("السكربت", t.script)}${blk("الكابشن", t.caption)}${blk("الهاشتاقات", t.hashtags)}${blk("رأي المديرة", t.scoreNote)}
+    <div class="btns" style="flex-wrap:wrap">${t.status === "review" ? `<button class="btn" onclick="teamApprove('${jsq(t.id)}')">✓ اعتمدي</button><button class="btn ghost" onclick="teamEdit('${jsq(t.id)}')">✏️ عدّلي</button>` : ""}
+    ${t.caption ? `<button class="btn soft" onclick="copy(teamT('${jsq(t.id)}').caption + '\\n\\n' + (teamT('${jsq(t.id)}').hashtags||''))">نسخ الكابشن</button>` : ""}
+    ${t.img ? `<button class="btn soft" onclick="teamShare('${jsq(t.id)}')">📤 حفظ الصورة</button>` : ""}
+    ${t.status === "edit" || t.status === "done" ? "" : ""}${!TEAMJ.tasks.some(x => x.id === t.id) ? `<button class="btn ghost" onclick="teamDel('${jsq(t.id)}')">حذف المهمة</button>` : ""}</div>`);
+}
+async function teamShare(id){ const t = teamT(id); if(!t || !t.img) return;
+  try{ const b = await (await fetch(t.img)).blob(); const f = new File([b], t.title.replace(/^[^:]+:\s*/, "") + ".jpg", {type:"image/jpeg"});
+    if(navigator.canShare && navigator.canShare({files:[f]})){ await navigator.share({files:[f]}); return; } }catch(e){ if(e && e.name === "AbortError") return; }
+  window.open(t.img, "_blank"); }
+function teamSet(id, patch){ const o = (DB.teamtasks||[]).find(x => x.id === id) || {id}; upsert("teamtasks", {...o, ...patch, at: today()}); }
+function teamApprove(id){ const t = teamT(id); if(!t) return;
+  teamSet(id, {status:"done", note:""});
+  if(t.kind === "post" || t.kind === "video"){ const cid = "tw-" + id, old = DB.content.find(x => x.id === cid) || {};
+    upsert("content", {...old, id:cid, platform: t.kind === "video" ? "tt" : "ig", title: t.title.replace(/^[^:]+:\s*/, ""), idea: t.brief || "", caption: [t.caption, t.hashtags].filter(Boolean).join("\n\n"), status: old.status === "posted" ? "posted" : "ready", date: t.day || "", kind: t.kind === "video" ? "فيديو" : "بوست"}); }
+  closeSheet && sheetOpen && closeSheet(); toast("اعتمدتيه ✓ وانضاف للمحتوى 💜"); }
+function teamEdit(id){ const t = teamT(id); if(!t) return;
+  openSheet(`<h2>وش تبين يتعدل؟</h2><div class="meta" style="margin-bottom:8px">${esc(t.title)}</div>
+    <textarea id="twNote" rows="4" placeholder="مثلاً: غيري الصورة، أو خلي الكابشن أقصر">${esc(t.note||"")}</textarea>
+    <div class="btns"><button class="btn" onclick="const n=$('#twNote').value.trim(); if(!n) return toast('اكتبي الملاحظة'); teamSet('${jsq(id)}',{status:'edit',note:n}); closeSheet(); toast('وصلت للفريق ✓ يعدلونه السبت')">أرسليها للفريق</button></div>`); }
+function teamAdd(){
+  OFF.twEmp = OFF.twEmp || "writer";
+  openSheet(`<h2>مهمة جديدة للفريق</h2><div class="meta" style="margin-bottom:8px">لمين؟</div>
+    <div class="seg" style="flex-wrap:wrap" id="twEmps">${Object.keys(TEAM_R).map(k => `<button class="${OFF.twEmp===k?"on":""}" onclick="OFF.twEmp='${k}';[...this.parentNode.children].forEach(b=>b.classList.remove('on'));this.classList.add('on')">${TEAM_R[k]}</button>`).join("")}</div>
+    <label class="meta" style="display:block;margin:12px 0 6px">وش المهمة؟</label><input id="twTitle" placeholder="مثلاً: كاروسيل عن الفرق بين المانيكير الكلاسيك والسبا">
+    <label class="meta" style="display:block;margin:12px 0 6px">تفاصيل (اختياري)</label><textarea id="twBrief" rows="3"></textarea>
+    <div class="meta" style="margin-top:8px">تنحفظ «بالانتظار»، والفريق يشتغل عليها يوم السبت.</div>
+    <div class="btns"><button class="btn" onclick="teamAddSave()">احفظي</button></div>`); }
+function teamAddSave(){ const title = $("#twTitle").value.trim(); if(!title) return toast("اكتبي المهمة");
+  upsert("teamtasks", {id:"tk-" + uid(), emp: OFF.twEmp || "writer", title, brief: $("#twBrief").value.trim(), status:"wait", kind:"other", at: today()});
+  closeSheet(); toast("انضافت ✓"); }
+function teamDel(id){ remove("teamtasks", id); closeSheet(); }
+
 function officeMount(){
+  teamFetch();
   if($("#offFull")){ offPanels(); return; }
   const logo = (document.querySelector("header.top img") || {}).src || "";
   const nav = [["المكتب",""],["المواعيد","offClose(['today',{today:'cal'}])"],["العميلات","offClose(['clients',{clients:'list'}])"],["القيفت كارد","offClose(['clients',{clients:'gifts',gifts:'active'}])"],["المشاهير","offClose(['influencers',{influencers:'active'}])"],["المحتوى","offClose(['content',{}])"],["الرسائل","offClose(['messages',{}])"],["الكالندر","document.getElementById('ofCal').scrollIntoView({behavior:'smooth'})"],["التقرير","openReport()"],["🔄 تحديث","hardRefresh()"]];
@@ -882,6 +971,7 @@ function officeMount(){
     <section class="ofcard ofoff"><div class="ofoh"><h2>المكتب</h2><div class="meta">اضغطي على أي وحدة أو غرفة</div></div>
       <div class="ofchips" id="ofChips">${[["all","الكل"]].concat(OFF_ROOMS.map(r => [r.id, r.name])).map(([id,n]) => `<button data-r="${id}" class="${(OFF.room||"all")===id?"on":""}" onclick="offFilter('${id}')">${n}</button>`).join("")}</div>
       <div class="ofstage"><svg id="offSvg" viewBox="-440 -150 1320 900" role="img" aria-label="مكتب نوفمبر"></svg></div></section>
+    <section class="ofcard" id="ofFlow"></section>
     <div class="ofrow"><section class="ofcard" id="ofTasks"></section><section class="ofcard" id="ofWeek"></section><section class="ofcard" id="ofMoney"></section></div>
     <div class="ofgrid"><section class="ofcard"><h3 class="ofh">الفريق</h3><div class="ofteam" id="ofTeam"></div></section><section class="ofcard" id="ofPerson"></section></div>
     <div class="meta" style="text-align:center;padding:14px 0 30px">نوفمبر ✨</div></main></div>`;
@@ -928,8 +1018,8 @@ function offScene(){
   const desk = (x,y,laptop=true) => { const g = box(x,y,0,80,40,30,"#fffdf8","#d9cbb9","#e8dccb"); if(laptop){ g.appendChild(box(x+26,y+8,30,26,18,2,"#cfc6bd","#b9aea3")); el("polygon",{points:pts([[x+26,y+8,32],[x+52,y+8,32],[x+52,y+8,50],[x+26,y+8,50]]),fill:"#3a2d42"},g); el("polygon",{points:pts([[x+28,y+8,35],[x+50,y+8,35],[x+50,y+8,48],[x+28,y+8,48]]),fill:"#8d7fb0",class:"ofscr"},g); } return add(g,x+y+40,x,y); };
   const plant = (x,y) => { const g = box(x,y,0,16,16,16,"#c9b8a4","#b19f8b"); const [sx,sy] = P(x+8,y+8,30); el("circle",{cx:sx,cy:sy,r:13,fill:"#8fa37f"},g); el("circle",{cx:sx-6,cy:sy-8,r:9,fill:"#a3b693"},g); el("circle",{cx:sx+6,cy:sy-4,r:7,fill:"#b5c6a4"},g); return add(g,x+y+16,x,y); };
   const lamp = (x,y) => { const g = box(x,y,0,10,10,4,"#c8a26a","#a9864f"); const [a,b] = P(x+5,y+5,4); el("line",{x1:a,y1:b,x2:a,y2:b-58,stroke:"#b99a6a","stroke-width":2},g); el("path",{d:`M${a-10},${b-52} L${a+10},${b-52} L${a+6},${b-66} L${a-6},${b-66}Z`,fill:night?"#ffe7b0":"#efe2cc"},g); if(night||dusk) glow(x+5,y+5,60,60); return add(g,x+y+10,x,y); };
-  desk(60,70); desk(140,70,false); plant(20,20); add(box(200,20,0,36,20,70,"#d9c7b0","#bfa98f","#cdb89e"),240,200,20); lamp(225,160);
-  desk(290,70); desk(390,70); plant(460,160); add(box(270,20,0,60,14,40,"#efe6da","#d2c2ae"),290,270,20);
+  desk(60,70); desk(140,70); desk(20,120); desk(150,120); plant(20,20); add(box(200,20,0,36,20,70,"#d9c7b0","#bfa98f","#cdb89e"),240,200,20); lamp(225,160);
+  desk(290,70); desk(390,70); desk(270,125); desk(390,125); plant(460,160); add(box(270,20,0,60,14,40,"#efe6da","#d2c2ae"),290,270,20);
   { const g = box(540,60,0,170,44,30,"#fffdf8","#d9cbb9","#e8dccb"); [555,645].forEach(x => { g.appendChild(box(x+10,68,30,26,18,2,"#cfc6bd","#b9aea3")); el("polygon",{points:pts([[x+10,68,32],[x+36,68,32],[x+36,68,50],[x+10,68,50]]),fill:"#3a2d42"},g); el("polygon",{points:pts([[x+12,68,35],[x+34,68,35],[x+34,68,48],[x+12,68,48]]),fill:"#b89bc9",class:"ofscr"},g); }); add(g,680,540,60); }
   { const g = box(700,20,0,18,18,30,"#c8a26a","#a9864f"); const [a,b] = P(709,29,44); [[-6,-2,"#d9a3c0"],[5,-4,"#c9a0dc"],[0,-10,"#e8b8cf"],[-2,-6,"#f3d0e0"]].forEach(([dx,dy,c]) => el("circle",{cx:a+dx,cy:b+dy,r:6,fill:c},g)); add(g,720,700,20); }
   lamp(520,170);
@@ -3045,7 +3135,7 @@ function saveRepSet(){
 if(location.hash === "#office" || (innerWidth >= 900 && matchMedia("(pointer:fine)").matches)){ tab = "today"; sub.today = "office"; try{ history.replaceState(null, "", location.pathname); }catch(e){} }
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2027-01-02o";
+const BUILD = "2027-01-02p";
 let lastVerCheck = 0, newBuild = "";
 async function hardRefresh(){
   const b = $("#refbtn"); if(b.classList.contains("spin")) return; b.classList.add("spin");
