@@ -148,9 +148,13 @@ em.ofce-ap{background:var(--gold)}em.ofce-gf{background:#e39bb8}em.ofce-in{backg
 .ofstat.hot{border-color:var(--gold)}.ofstat.hot b{color:var(--gold)}
 .ofcard{background:rgba(255,253,249,.86);border:1px solid var(--line);border-radius:20px;padding:14px 16px;box-shadow:0 10px 30px rgba(139,117,102,.10)}
 .ofh{font-family:Amiri,serif;color:var(--violet);font-size:22px;margin:0 0 8px;display:flex;align-items:center;gap:8px}
-.ofgrid{display:grid;grid-template-columns:minmax(0,2.1fr) minmax(0,1fr);gap:16px;align-items:start}
+.ofgrid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;align-items:start}
+.oftop{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}.ofadh{font-size:13px;font-weight:700;color:var(--taupe);margin:8px 0 0}
+.ofmini .ofcd{min-height:40px;align-items:center;padding:3px 2px}.ofmini .ofcd i,.ofmini .ofcd small{display:none}.ofmini .ofdots{display:flex}.ofmini .ofcw,.ofmini .ofcg{gap:3px}.ofmini .ofcaln b{min-width:90px;font-size:17px}.ofmini .ofcaln button{min-width:34px;min-height:34px}.ofmini .ofcleg{gap:8px;font-size:11px}.ofmini .ofcd b{font-size:15px}
+@media(max-width:1100px){.oftop{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.oftop #ofCal{grid-column:1/-1}}
+@media(max-width:700px){.oftop{grid-template-columns:minmax(0,1fr)}}
 .ofcol{display:flex;flex-direction:column;gap:16px}
-.ofoff{padding:0;overflow:hidden}
+.ofoff{padding:0;overflow:hidden}.ofoff .ofstage svg{max-height:78vh}
 .ofoh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;padding:14px 16px 0}
 .ofoh h2{font-family:Amiri,serif;color:var(--violet);font-size:26px;margin:0}
 .ofchips{display:flex;gap:6px;overflow-x:auto;padding:10px 16px;scrollbar-width:none}
@@ -847,6 +851,12 @@ function offPanels(){
   set("ofPerson", `<h3 class="ofh">مين هنا؟</h3>` + offCardHtml());
   set("ofTeam", offTeamHtml());
   set("ofCal", offCalHtml());
+  { const up = (DB.appointments||[]).filter(a => a.date && a.date >= t && a.date <= addDays(t, 7) && !a.cancelled).sort((a,b) => (a.date+(a.time||"")).localeCompare(b.date+(b.time||"")));
+    const pend = (DB.appointments||[]).filter(a => !a.date && !a.cancelled).length; let last = "";
+    set("ofAppts", `<h3 class="ofh">المواعيد الجاية <span class="tag ${up.length?"gold":""}">${AR(up.length)}</span></h3>` +
+      (up.length ? up.slice(0,8).map(a => { const hd = a.date !== last ? `<div class="ofadh">${a.date === t ? "اليوم" : a.date === addDays(t,1) ? "بكرة" : niceDate(a.date)}</div>` : ""; last = a.date; return hd + apptRow(a); }).join("") : `<div class="empty" style="padding:12px">ما فيه مواعيد هالأسبوع</div>`) +
+      (pend ? `<div class="meta" style="padding-top:8px">${AR(pend)} بانتظار تحديد الموعد</div>` : "") +
+      `<button class="btn soft block" style="margin-top:10px" onclick="formAppt(null,null,{date:today()})">+ موعد جديد</button>`); }
   (OFF.team||[]).forEach(tm => { tm.real = (w[tm.id] || []).map(i => i.txt); });
 }
 
@@ -867,13 +877,12 @@ function officeMount(){
     <main class="ofmain"><header class="ofhead"><div><h1 id="ofHello"></h1><div class="ofdate" id="ofDate"></div></div>
       <div class="ofhr"><div class="appsw"><span class="on">نوفمبر ✨</span><a href="https://rallharthi7-cloud.github.io/Brain-Dump/">Brain Dump 🧠</a></div><div class="ofclock" id="ofClock"></div><button class="btn ghost" onclick="offClose()">✕ رجوع</button></div></header>
     <div class="ofstats" id="ofStats"></div>
-    <div class="ofgrid"><section class="ofcard ofoff"><div class="ofoh"><h2>المكتب</h2><div class="meta">اضغطي على أي وحدة أو غرفة</div></div>
+    <div class="oftop"><section class="ofcard" id="ofAppts"></section><section class="ofcard" id="ofDecide"></section><section class="ofcard ofmini" id="ofCal"></section></div>
+    <section class="ofcard ofoff"><div class="ofoh"><h2>المكتب</h2><div class="meta">اضغطي على أي وحدة أو غرفة</div></div>
       <div class="ofchips" id="ofChips">${[["all","الكل"]].concat(OFF_ROOMS.map(r => [r.id, r.name])).map(([id,n]) => `<button data-r="${id}" class="${(OFF.room||"all")===id?"on":""}" onclick="offFilter('${id}')">${n}</button>`).join("")}</div>
       <div class="ofstage"><svg id="offSvg" viewBox="-440 -150 1320 900" role="img" aria-label="مكتب نوفمبر"></svg></div></section>
-      <div class="ofcol"><section class="ofcard" id="ofDecide"></section><section class="ofcard" id="ofPerson"></section></div></div>
     <div class="ofrow"><section class="ofcard" id="ofTasks"></section><section class="ofcard" id="ofWeek"></section><section class="ofcard" id="ofMoney"></section></div>
-    <section class="ofcard" id="ofCal"></section>
-    <section class="ofcard"><h3 class="ofh">الفريق</h3><div class="ofteam" id="ofTeam"></div></section>
+    <div class="ofgrid"><section class="ofcard"><h3 class="ofh">الفريق</h3><div class="ofteam" id="ofTeam"></div></section><section class="ofcard" id="ofPerson"></section></div>
     <div class="meta" style="text-align:center;padding:14px 0 30px">نوفمبر ✨</div></main></div>`;
   document.body.appendChild(f); document.documentElement.classList.add("ofopen");
   try{ history.pushState({off:1}, ""); }catch(e){}
@@ -3032,10 +3041,10 @@ function saveRepSet(){
 }
 
 /* ---------- تشغيل ---------- */
-if(location.hash === "#office"){ tab = "today"; sub.today = "office"; try{ history.replaceState(null, "", location.pathname); }catch(e){} }
+if(location.hash === "#office" || (innerWidth >= 900 && matchMedia("(pointer:fine)").matches)){ tab = "today"; sub.today = "office"; try{ history.replaceState(null, "", location.pathname); }catch(e){} }
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2027-01-02e";
+const BUILD = "2027-01-02f";
 let lastVerCheck = 0, newBuild = "";
 async function hardRefresh(){
   const b = $("#refbtn"); if(b.classList.contains("spin")) return; b.classList.add("spin");
