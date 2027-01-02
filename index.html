@@ -149,9 +149,9 @@ em.ofce-ap{background:var(--gold)}em.ofce-gf{background:#e39bb8}em.ofce-in{backg
 .ofcard{background:rgba(255,253,249,.86);border:1px solid var(--line);border-radius:20px;padding:14px 16px;box-shadow:0 10px 30px rgba(139,117,102,.10)}
 .ofh{font-family:Amiri,serif;color:var(--violet);font-size:22px;margin:0 0 8px;display:flex;align-items:center;gap:8px}
 .ofgrid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;align-items:start}
-.oftop{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}.ofadh{font-size:13px;font-weight:700;color:var(--taupe);margin:8px 0 0}
-.ofmini .ofcd{min-height:40px;align-items:center;padding:3px 2px}.ofmini .ofcd i,.ofmini .ofcd small{display:none}.ofmini .ofdots{display:flex}.ofmini .ofcw,.ofmini .ofcg{gap:3px}.ofmini .ofcaln b{min-width:90px;font-size:17px}.ofmini .ofcaln button{min-width:34px;min-height:34px}.ofmini .ofcleg{gap:8px;font-size:11px}.ofmini .ofcd b{font-size:15px}
-@media(max-width:1100px){.oftop{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.oftop #ofCal{grid-column:1/-1}}
+.oftop{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;align-items:start}.ofstack{display:flex;flex-direction:column;gap:16px;min-width:0}.ofadh{font-size:13px;font-weight:700;color:var(--taupe);margin:8px 0 0}
+.ofmini .ofcd{min-height:32px;align-items:center;padding:3px 2px}.ofmini .ofcd i,.ofmini .ofcd small{display:none}.ofmini .ofdots{display:flex}.ofmini .ofcw,.ofmini .ofcg{gap:3px}.ofmini .ofcaln b{min-width:90px;font-size:17px}.ofmini .ofcaln button{min-width:34px;min-height:34px}.ofmini .ofcleg{gap:8px;font-size:11px}.ofmini .ofcd b{font-size:15px}
+
 @media(max-width:700px){.oftop{grid-template-columns:minmax(0,1fr)}}
 .ofcol{display:flex;flex-direction:column;gap:16px}
 .ofoff{padding:0;overflow:hidden}.ofoff .ofstage svg{max-height:78vh}
@@ -262,7 +262,8 @@ input.inp[type=date],input.inp[type=time]{-webkit-appearance:none;appearance:non
 .statusbar button{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:#fff;font-size:12px;line-height:1.25;color:var(--muted);padding:0 2px}
 .statusbar button.on{background:var(--taupe);border-color:var(--taupe);color:#fff}
 .statusbar button.past{background:var(--beige);color:var(--taupe);border-color:var(--beige)}
-@media not all and (min-width:900px) and (pointer:fine){#offFull .appsw,.ofside nav button:last-child{display:none}}
+#offFull .appsw{display:none}
+@media not all and (min-width:900px) and (pointer:fine){.ofside nav button:last-child{display:none}}
 </style>
 </head>
 <body>
@@ -878,7 +879,7 @@ function officeMount(){
     <main class="ofmain"><header class="ofhead"><div><h1 id="ofHello"></h1><div class="ofdate" id="ofDate"></div></div>
       <div class="ofhr"><button class="btn ghost" onclick="hardRefresh()" aria-label="تحديث">🔄 تحديث</button><div class="appsw"><span class="on">نوفمبر ✨</span><a href="https://rallharthi7-cloud.github.io/Brain-Dump/">Brain Dump 🧠</a></div><div class="ofclock" id="ofClock"></div><button class="btn ghost" onclick="offClose()">✕ رجوع</button></div></header>
     <div class="ofstats" id="ofStats"></div>
-    <div class="oftop"><section class="ofcard" id="ofAppts"></section><section class="ofcard" id="ofDecide"></section><section class="ofcard ofmini" id="ofCal"></section></div>
+    <div class="oftop"><div class="ofstack"><section class="ofcard" id="ofAppts"></section><section class="ofcard" id="ofDecide"></section></div><section class="ofcard ofmini" id="ofCal"></section></div>
     <section class="ofcard ofoff"><div class="ofoh"><h2>المكتب</h2><div class="meta">اضغطي على أي وحدة أو غرفة</div></div>
       <div class="ofchips" id="ofChips">${[["all","الكل"]].concat(OFF_ROOMS.map(r => [r.id, r.name])).map(([id,n]) => `<button data-r="${id}" class="${(OFF.room||"all")===id?"on":""}" onclick="offFilter('${id}')">${n}</button>`).join("")}</div>
       <div class="ofstage"><svg id="offSvg" viewBox="-440 -150 1320 900" role="img" aria-label="مكتب نوفمبر"></svg></div></section>
@@ -3045,7 +3046,7 @@ function saveRepSet(){
 if(location.hash === "#office" || (innerWidth >= 900 && matchMedia("(pointer:fine)").matches)){ tab = "today"; sub.today = "office"; try{ history.replaceState(null, "", location.pathname); }catch(e){} }
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2027-01-02k";
+const BUILD = "2027-01-02l";
 let lastVerCheck = 0, newBuild = "";
 async function hardRefresh(){
   const b = $("#refbtn"); if(b.classList.contains("spin")) return; b.classList.add("spin");
