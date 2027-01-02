@@ -274,6 +274,7 @@ input.inp[type=date],input.inp[type=time]{-webkit-appearance:none;appearance:non
 .twchip.gold{border-color:#d9bf8f;background:#fbf3e4}.twchip.ok{opacity:.7}.twchip.r{border-color:#e3b3b3}.twchip.b{border-color:#c9bfd6}
 .twchain{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 10px;font-size:13px}.twchain span{background:var(--beige);border-radius:99px;padding:4px 10px}.twchain i{font-style:normal;color:var(--muted)}
 @media(max-width:700px){.twst{grid-template-columns:repeat(3,minmax(0,1fr))}.twe{grid-template-columns:1fr}}
+.oftm small.ofdesc{display:block;color:var(--ink,#3E3026);opacity:.75;white-space:normal;line-height:1.4;margin:1px 0 2px}
 </style>
 </head>
 <body>
@@ -404,7 +405,7 @@ occasions: [
  ["2027-11-26","الجمعة البيضاء","عروض نوفمبر"]
 ].map(([date,name,note],i)=>({id:"occ-"+i,date,name,note})),
 
-appointments:[], clients:[], content:[], ideas:[], influencers:[], gifts:[], infmedia:[], giftmeta:[], infloc:[], infstate:[], repset:[], callback:[], teamtasks:[]
+appointments:[], clients:[], content:[], ideas:[], influencers:[], gifts:[], infmedia:[], giftmeta:[], infloc:[], infstate:[], repset:[], callback:[], teamtasks:[], stock:[]
 };
 
 /* ---------- المخزن والمزامنة ---------- */
@@ -687,13 +688,14 @@ const OFF_ROOMS = [
  {id:"content",name:"غرفة المحتوى",x:0,y:0,tint:"#f4ede3"},
  {id:"mkt",name:"المشاهير والمتابعة",x:250,y:0,tint:"#f1ebe6"},
  {id:"boss",name:"مكتب رهف ورنا",x:500,y:0,tint:"#f3e7ee"},
- {id:"appt",name:"المواعيد والواتساب",x:750,y:0,tint:"#f4ede3"},
+ {id:"appt",name:"خدمة العملاء والمواعيد",x:1000,y:0,tint:"#f4ede3"},
  {id:"ops",name:"الإدارة والقيفت كارد",x:0,y:280,tint:"#f1ebe6"},
  {id:"nails",name:"ركن الأظافر",x:250,y:280,tint:"#f6eef0"},
  {id:"mass",name:"ركن المساج",x:500,y:280,tint:"#f4ede3"},
- {id:"rest",name:"الاستراحة",x:750,y:280,tint:"#eef0e8"}
+ {id:"rest",name:"الاستراحة",x:750,y:280,tint:"#eef0e8"},
+ {id:"acc",name:"الحسابات",x:1000,y:280,tint:"#f1ebe6"}
 ];
-OFF_ROOMS.forEach(r => { r.w = 250; r.d = 200; r.door = [r.x+125, r.y < 200 ? 200 : 280]; });
+OFF_ROOMS.forEach(r => { r.w = r.id === "boss" ? 500 : 250; r.d = 200; r.door = [r.x + r.w/2, r.y < 200 ? 200 : 280]; });
 const offRoom = id => OFF_ROOMS.find(r => r.id === id);
 function offGo(t, s){ tab = t; store.set("nov_tab", tab); if(s) Object.assign(sub, s); store.set("nov_sub2", sub); closeSheet && sheetOpen && closeSheet(); drawTabs(); render(); window.scrollTo(0,0); }
 
@@ -739,7 +741,7 @@ function offWork(){
     ...(() => { const L = safe(() => teamTasks()), o = {}; Object.keys(TEAM_R).forEach(k => o[k] = L.filter(x => x.emp === k && x.status !== "done").map(x => item(x.title, TEAM_ST[x.status||"wait"][0], `teamShow('${jsq(x.id)}')`)));
       o.pub = o.pub.concat(ct); return o; })(),
     inf: infItems, cb: cbItems, appt: apptItems, ops: tkItems, gift: giftItems,
-    nails: svcItems(isN), mass: svcItems(a => isM(a) && !isN(a)),
+    nails: svcItems(isN).concat(safe(() => stockItems("nails", item))), mass: svcItems(a => isM(a) && !isN(a)).concat(safe(() => stockItems("mass", item))), acc: safe(() => accItems(item)),
     stats: {week: weekN, gifts: gUn.length + gSoon.length, cb: cb.length, tasks: tk.length}
   };
 }
@@ -757,12 +759,16 @@ function offTeam(){
    {id:"analyst",name:"المحللة",role:"محللة المنافسين",room:"mkt",seat:[425,172],col:"#8B7566",lines:["أشوف وش يتفاعلون عليه","ما أخترع أرقام"]},
    {id:"inf",name:"المشاهير",role:"مسؤولة المشاهير",room:"mkt",seat:[330,118],col:"#9c7f86",lines:["أتابع المشاهير","أحدّث حالاتهن"]},
    {id:"cb",name:"المتابعة",role:"نرجع نكلمهم",room:"mkt",seat:[430,118],col:"#a48a6e",lines:["أرتب قائمة المتابعة","أسجل اللي سألت"]},
-   {id:"appt",name:"المواعيد",role:"المواعيد والواتساب",room:"appt",seat:[870,118],col:"#8B7566",lines:["أراجع الخطوات","أشيك على الرسائل"]},
+   {id:"appt",name:"خدمة العملاء",role:"خدمة العملاء والمواعيد",room:"appt",seat:[1120,118],col:"#8B7566",lines:["أراجع الخطوات","أشيك على الرسائل"]},
    {id:"ops",name:"الإدارة",role:"مهامك اليومية والعامة",room:"ops",seat:[110,400],col:"#6f5d52",lines:["أرتب المهام","أسوي الجرد"]},
    {id:"gift",name:"القيفت كارد",role:"القيفت كارد",room:"ops",seat:[200,440],col:"#b08c6a",lines:["أشيك على الصلاحية","أرتب الكروت"]},
-   {id:"nails",name:"الأظافر",role:"مواعيد الأظافر",room:"nails",seat:[360,372],col:"#b08c6a",lines:["أجهز أدوات المانيكير","أختار الألوان"]},
-   {id:"mass",name:"المساج",role:"مواعيد المساج",room:"mass",seat:[640,430],col:"#8B7566",lines:["أجهز الزيوت","السرير مرتب"]}
+   {id:"nails",name:"أخصائية الأظافر",role:"أخصائية الأظافر",room:"nails",seat:[360,372],col:"#b08c6a",lines:["أجهز أدوات المانيكير","أختار الألوان"]},
+   {id:"mass",name:"أخصائية المساج",role:"أخصائية المساج",room:"mass",seat:[640,430],col:"#8B7566",lines:["أجهز الزيوت","السرير مرتب"]}
   ];
+  T.splice(T.findIndex(t => t.id === "gift") + 1, 0, {id:"acc",name:"المحاسبة",role:"المحاسبة",room:"acc",seat:[1100,378],col:"#6f5d52",lines:["أحسب أرباح الشهر","أراجع المصاريف"]});
+  const DESC = {rahaf:"صاحبة صالون نوفمبر", rana:"صاحبة صالون نوفمبر", mgr:"تخطط محتوى الأسبوع وتراجع الشغل قبل ما يوصلك", writer:"تكتب الهوكات والكابشن", design:"تصمم البوستات والكاروسيل", motion:"تكتب سكربت الفيديو ومشاهده", pub:"تجهز الهاشتاقات ووقت النشر وتذكرك بالستوري", analyst:"تطلع أكثر محتوى تفاعلًا عند المنافسين",
+    inf:"تتابع المشاهير وحالات التعاون", cb:"تذكرك باللي نرجع نكلمهم", appt:"ترد على العميلات وترتب المواعيد وخطواتها", ops:"مهامك اليومية والعامة", gift:"تتابع القيفت كارد وصلاحيتها", acc:"تحسب دخل الشهر ومصاريفه والربح", nails:"تتابع مواعيد الأظافر وتعلمك بنواقص المخزون", mass:"تتابع مواعيد المساج وتعلمك بنواقص المخزون"};
+  T.forEach(t => t.desc = DESC[t.id] || t.role);
   T.forEach(t => Object.assign(t, {x:t.seat[0], y:t.seat[1], path:[], state:"work", at:t.room, until:0, sayUntil:0, say:""}));
   return OFF.team = T;
 }
@@ -779,6 +785,7 @@ function offExtra(){
   safe(() => DB.appointments.filter(a => a.date && a.date < t && a.date >= addDays(t,-14) && (!a.s_closed || !a.s_review))).forEach(a =>
     dec.push({txt:(a.client||"عميلة") + ": ناقص " + [!a.s_closed && "القفل في فريشا", !a.s_review && "رسالة التقييم"].filter(Boolean).join(" و"), sub:shortDate(a.date), on:`showAppt('${jsq(a.id)}')`, k:0}));
   const dueP = safe(() => DB.appointments.filter(a => a.cancelled && !a.date && a.cKind === "postponed" && a.followUp && a.followUp <= t));
+  try{ ["nails","mass"].forEach(k => stockLow(k).forEach(x => dec.push({txt:"ناقص في المخزون: " + x.name, sub:(k === "nails" ? "أخصائية الأظافر" : "أخصائية المساج") + " · باقي " + AR(x.qty), on:`stockOpen('${k}')`, k:1}))); }catch(e){}
   try{ teamTasks().filter(t => t.status === "review").forEach(t => dec.push({txt:"اعتمدي: " + t.title, sub:(TEAM_R[t.emp]||"") + " · " + AR(t.score) + "/١٠", on:`teamShow('${jsq(t.id)}')`, k:0})); }catch(e){}
   dueP.forEach(a => dec.push({txt:"مؤجلة تابعيها: " + (a.client||""), sub:shortDate(a.followUp), on:`offGo('clients',{clients:'cancel',off:'postponed'})`, k:3}));
   dec.sort((a,b) => a.k - b.k);
@@ -799,7 +806,7 @@ const offAv = t => (t.look==="rana"||t.look==="rahaf") ? ` style="background-ima
 function offCardHtml(){
   const w = offWork(), t = offTeam().find(x => x.id === OFF.sel) || offTeam()[0];
   const list = w[t.id] || [];
-  return `<div class="ofph"><span class="ofav ${t.look||""}"${offAv(t)}>${esc(t.name.replace(/^ال/,"").slice(0,1))}</span><div><div class="ofpn">${esc(t.name)}</div><div class="meta">${esc(t.role)} · ${esc(offRoom(t.room).name)}</div></div></div>` +
+  return `<div class="ofph"><span class="ofav ${t.look||""}"${offAv(t)}>${esc(t.name.replace(/^ال/,"").slice(0,1))}</span><div><div class="ofpn">${esc(t.name)}</div><div class="meta">${esc(t.desc||t.role)} · ${esc(offRoom(t.room).name)}</div></div></div>` +
     (list.length ? list.map(i => `<div class="lrow"${i.on ? ` onclick="${i.on}"` : ""}><div class="grow"><div class="nm">${esc(i.txt)}</div>${i.sub ? `<div class="sb">${esc(i.sub)}</div>` : ""}</div>${i.on ? `<span class="meta">‹</span>` : ""}</div>`).join("")
       : `<div class="empty" style="padding:10px">ما عندها شي الحين ✓</div>`);
 }
@@ -808,7 +815,7 @@ function offTeamHtml(){
   return offTeam().map(t => { const n = (w[t.id] || []).length;
     const st = t.state === "work" ? "على مكتبها" : t.state === "stay" ? (t.at === "rest" ? "في الاستراحة" : "في " + offRoom(t.at).name) : "تمشي";
     const cl = t.state === "work" ? "" : t.at === "rest" && t.state === "stay" ? "rest" : "walk";
-    return `<button class="oftm${t.id===OFF.sel?" on":""}" onclick="offSelect('${t.id}')"><span class="ofav sm ${t.look||""}"${offAv(t)}>${esc(t.name.replace(/^ال/,"").slice(0,1))}</span><span class="grow"><b>${esc(t.name)}</b><small><i class="ofdot ${cl}"></i>${st}</small></span>${n ? `<span class="tag gold">${AR(n)}</span>` : `<span class="tag ok">✓</span>`}</button>`; }).join("");
+    return `<button class="oftm${t.id===OFF.sel?" on":""}" onclick="offSelect('${t.id}')"><span class="ofav sm ${t.look||""}"${offAv(t)}>${esc(t.name.replace(/^ال/,"").slice(0,1))}</span><span class="grow"><b>${esc(t.name)}</b><small class="ofdesc">${esc(t.desc||t.role)}</small><small><i class="ofdot ${cl}"></i>${st}</small></span>${n ? `<span class="tag gold">${AR(n)}</span>` : `<span class="tag ok">✓</span>`}</button>`; }).join("");
 }
 function offSelect(id){ OFF.sel = id; const c = $("#ofPerson"); if(c) c.innerHTML = `<h3 class="ofh">مين هنا؟</h3>` + offCardHtml(); const tm = $("#ofTeam"); if(tm) tm.innerHTML = offTeamHtml(); (OFF.team||[]).forEach(t => t.ring && t.ring.setAttribute("opacity", t.id === id ? 1 : 0)); }
 function offFilter(id){ OFF.room = id; document.querySelectorAll("#ofChips button").forEach(b => b.classList.toggle("on", b.dataset.r === id));
@@ -955,6 +962,37 @@ function teamAddSave(){ const title = $("#twTitle").value.trim(); if(!title) ret
   closeSheet(); toast("انضافت ✓"); }
 function teamDel(id){ remove("teamtasks", id); closeSheet(); }
 
+/* ---------- المخزون: الأخصائيات يعلمونك بالنواقص ---------- */
+const STOCK_SUG = {nails:["أسيتون","قطن","مبارد","زيت كيوتيكل","كريم يدين","سكراب","قفازات","مناشف صغيرة","بولش","معقم أدوات"], mass:["زيت مساج","شمع","مناشف","شراشف السرير","كريم مساج","معقم","مناديل","أعواد بخور"]};
+const stockOf = k => (DB.stock||[]).filter(x => x.area === k);
+const stockLow = k => stockOf(k).filter(x => x.qty !== "" && x.qty !== undefined && +x.qty <= +(x.min||0));
+function stockItems(k, item){
+  const L = stockOf(k), low = stockLow(k);
+  if(!L.length) return [item("المخزون", "ما سجلتي الكميات، اضغطي وسجليها", `stockOpen('${k}')`)];
+  return low.length ? low.map(x => item("ناقص: " + x.name, "باقي " + AR(x.qty) + (x.unit ? " " + x.unit : "") + " · الحد " + AR(x.min||0), `stockOpen('${k}')`))
+    : [item("المخزون كامل ✓", AR(L.length) + " غرض", `stockOpen('${k}')`)];
+}
+function stockOpen(k){
+  OFF.stk = k; const L = stockOf(k), used = new Set(L.map(x => x.name));
+  openSheet(`<h2>مخزون ${k === "nails" ? "الأظافر" : "المساج"}</h2><div class="meta" style="margin-bottom:10px">سجلي الكمية الحين وأقل كمية تبينها. إذا وصلت لها أو أقل، تعلمك الأخصائية إنها ناقصة.</div>
+    ${L.length ? L.map(x => { const lo = x.qty !== "" && +x.qty <= +(x.min||0); return `<div class="card" style="padding:12px 14px;${lo?"border-color:#e3b3b3":""}"><div class="row between"><b>${esc(x.name)}</b>${lo ? `<span class="tag r">ناقص</span>` : `<span class="tag ok">✓</span>`}</div>
+      <div class="row" style="gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap"><span class="meta">الكمية</span><button class="btn sm ghost" onclick="stockStep('${jsq(x.id)}',-1)">−</button><b style="min-width:28px;text-align:center">${AR(x.qty||0)}</b><button class="btn sm ghost" onclick="stockStep('${jsq(x.id)}',1)">+</button>
+      <span class="meta" style="margin-inline-start:10px">أقل كمية</span><button class="btn sm ghost" onclick="stockMin('${jsq(x.id)}',-1)">−</button><b style="min-width:20px;text-align:center">${AR(x.min||0)}</b><button class="btn sm ghost" onclick="stockMin('${jsq(x.id)}',1)">+</button>
+      <button class="btn sm ghost" style="margin-inline-start:auto" onclick="remove('stock','${jsq(x.id)}');stockOpen('${k}')">حذف</button></div></div>`; }).join("") : `<div class="empty">ما فيه أغراض مسجلة</div>`}
+    <div class="meta" style="margin:12px 0 6px">أضيفي غرض:</div><div class="seg" style="flex-wrap:wrap">${STOCK_SUG[k].filter(n => !used.has(n)).map(n => `<button onclick="stockAdd('${k}','${jsq(n)}')">+ ${n}</button>`).join("")}</div>
+    <div class="row" style="gap:8px;margin-top:8px;flex-wrap:nowrap"><input id="stkNew" style="flex:1;min-width:0" placeholder="غرض مو موجود"><button class="btn sm" onclick="const v=$('#stkNew').value.trim(); if(v) stockAdd('${k}',v)">أضيفي</button></div>`); }
+function stockAdd(k, name){ upsert("stock", {id:"st-" + uid(), area:k, name, qty:0, min:1, unit:""}); stockOpen(k); }
+function stockStep(id, d){ const x = DB.stock.find(y => y.id === id); if(!x) return; upsert("stock", {...x, qty: Math.max(0, (+x.qty||0) + d)}); stockOpen(OFF.stk); }
+function stockMin(id, d){ const x = DB.stock.find(y => y.id === id); if(!x) return; upsert("stock", {...x, min: Math.max(0, (+x.min||0) + d)}); stockOpen(OFF.stk); }
+function accItems(item){
+  try{ const ym = today().slice(0,7), R = monthReport(ym), P = monthReport(ymShift(ym, -1));
+    const out = [];
+    if(!R.visits) out.push(item("أرباح " + MONTHS[+ym.slice(5)-1], "ما فيه زيارات مقفلة هالشهر", `openReport()`));
+    else { out.push(item("دخل الشهر", SAR(R.rev) + " من " + AR(R.visits) + " زيارة", `openReport()`)); out.push(item("المصاريف", SAR(R.cost), `openReport()`)); out.push(item(R.net >= 0 ? "الربح" : "الخسارة", SAR(Math.abs(R.net)), `openReport()`)); }
+    if(P.visits) out.push(item("الشهر الماضي", (P.net >= 0 ? "ربح " : "خسارة ") + SAR(Math.abs(P.net)), `repYM=ymShift(today().slice(0,7),-1);openReport()`));
+    return out; }catch(e){ return [item("التقرير الشهري", "اضغطي وافتحيه", `openReport()`)]; }
+}
+
 function officeMount(){
   teamFetch();
   if($("#offFull")){ offPanels(); return; }
@@ -970,7 +1008,7 @@ function officeMount(){
     <div class="oftop"><div class="ofstack"><section class="ofcard" id="ofAppts"></section><section class="ofcard" id="ofDecide"></section></div><section class="ofcard ofmini" id="ofCal"></section></div>
     <section class="ofcard ofoff"><div class="ofoh"><h2>المكتب</h2><div class="meta">اضغطي على أي وحدة أو غرفة</div></div>
       <div class="ofchips" id="ofChips">${[["all","الكل"]].concat(OFF_ROOMS.map(r => [r.id, r.name])).map(([id,n]) => `<button data-r="${id}" class="${(OFF.room||"all")===id?"on":""}" onclick="offFilter('${id}')">${n}</button>`).join("")}</div>
-      <div class="ofstage"><svg id="offSvg" viewBox="-440 -150 1320 900" role="img" aria-label="مكتب نوفمبر"></svg></div></section>
+      <div class="ofstage"><svg id="offSvg" viewBox="-450 -140 1560 1030" role="img" aria-label="مكتب نوفمبر"></svg></div></section>
     <section class="ofcard" id="ofFlow"></section>
     <div class="ofrow"><section class="ofcard" id="ofTasks"></section><section class="ofcard" id="ofWeek"></section><section class="ofcard" id="ofMoney"></section></div>
     <div class="ofgrid"><section class="ofcard"><h3 class="ofh">الفريق</h3><div class="ofteam" id="ofTeam"></div></section><section class="ofcard" id="ofPerson"></section></div>
@@ -999,20 +1037,21 @@ function offScene(){
     poly(g,[[x,y,z+h],[x+w,y,z+h],[x+w,y+d,z+h],[x,y+d,z+h]],top); return g; };
   const roomAt = (x,y) => { const r = OFF_ROOMS.find(q => x >= q.x && x < q.x+q.w && y >= q.y && y < q.y+q.d); return r ? r.id : ""; };
   const add = (g,k,x,y) => { const r = roomAt(x,y); if(r) g.dataset.room = r; objs.push({k,g}); return g; };
-  poly(gFloor,[[0,0],[1000,0],[1000,480],[0,480]],"#ece3d6","#d9ccbb");
+  poly(gFloor,[[0,0],[1250,0],[1250,480],[0,480]],"#ece3d6","#d9ccbb");
   OFF_ROOMS.forEach(r => { const p = poly(gFloor,[[r.x,r.y],[r.x+r.w,r.y],[r.x+r.w,r.y+r.d],[r.x,r.y+r.d]],r.tint); p.dataset.room = r.id; p.style.cursor = "pointer"; p.addEventListener("click", () => offFilter(OFF.room === r.id ? "all" : r.id)); });
-  poly(gFloor,[[0,200],[1000,200],[1000,280],[0,280]],"#e6dccd");
-  for(let i = 0; i < 10; i++) poly(gFloor,[[i*100+20,236],[i*100+60,236],[i*100+60,244],[i*100+20,244]],"#ddd1c0");
-  poly(gFloor,[[0,0,0],[1000,0,0],[1000,0,90],[0,0,90]],"#efe7dc","#d9ccbb");
+  OFF_ROOMS.forEach(r => { for(let y = r.y + 22; y < r.y + r.d; y += 22){ const [a1,b1] = P(r.x, y), [a2,b2] = P(r.x + r.w, y); el("line",{x1:a1,y1:b1,x2:a2,y2:b2,stroke:"rgba(139,117,102,.09)","stroke-width":1,"pointer-events":"none"},gFloor); } });
+  poly(gFloor,[[0,200],[1250,200],[1250,280],[0,280]],"#e6dccd");
+  for(let i = 0; i < 12; i++) poly(gFloor,[[i*100+20,236],[i*100+60,236],[i*100+60,244],[i*100+20,244]],"#ddd1c0");
+  poly(gFloor,[[0,0,0],[1250,0,0],[1250,0,90],[0,0,90]],"#efe7dc","#d9ccbb");
   poly(gFloor,[[0,0,0],[0,480,0],[0,480,90],[0,0,90]],"#e3d7c6","#d9ccbb");
-  for(let i=0;i<8;i++){ const x = 40+i*122; poly(gFloor,[[x,0,32],[x+70,0,32],[x+70,0,74],[x,0,74]],"url(#ofWin)","#cfc3b3"); if(night && i % 3 === 1){ const [a,b] = P(x+20,0,64); el("circle",{cx:a,cy:b,r:1.6,fill:"#fff",class:"oftw"},gFloor); } }
-  if(!night){ for(let i=0;i<4;i++){ const x = 60+i*240; poly(gFloor,[[x,0,32],[x+60,0,32],[x+160,120,0],[x+100,120,0]],"rgba(255,244,214,.35)"); } }
+  for(let i=0;i<10;i++){ const x = 40+i*122; poly(gFloor,[[x,0,32],[x+70,0,32],[x+70,0,74],[x,0,74]],"url(#ofWin)","#cfc3b3"); if(night && i % 3 === 1){ const [a,b] = P(x+20,0,64); el("circle",{cx:a,cy:b,r:1.6,fill:"#fff",class:"oftw"},gFloor); } }
+  if(!night){ for(let i=0;i<5;i++){ const x = 60+i*240; poly(gFloor,[[x,0,32],[x+60,0,32],[x+160,120,0],[x+100,120,0]],"rgba(255,244,214,.35)"); } }
   for(let i=0;i<3;i++){ const y = 50+i*160; poly(gFloor,[[0,y,34],[0,y+80,34],[0,y+80,70],[0,y,70]],"#f8f3ec","#cfc3b3"); }
-  OFF_ROOMS.forEach(r => { const [sx,sy] = P(r.x+125, r.y+r.d-48); const tx = el("text",{x:sx,y:sy,"text-anchor":"middle",fill:"#8B7566","font-size":15,"font-weight":600,"pointer-events":"none",transform:`translate(${sx},${sy}) matrix(${C},${S},${-C},${S},0,0) translate(${-sx},${-sy})`},gFloor); tx.textContent = r.name; tx.dataset.room = r.id; });
-  [[560,40,140,110,"#ecd9e6"],[790,320,170,130,"#e3e8da"],[530,320,190,140,"#efe2d2"],[40,130,120,60,"#efe3d3"]].forEach(([x,y,w,d,c]) => { const p = poly(gFloor,[[x,y],[x+w,y],[x+w,y+d],[x,y+d]],c); p.dataset.room = roomAt(x,y); p.setAttribute("pointer-events","none"); });
+  OFF_ROOMS.forEach(r => { const [sx,sy] = P(r.x+r.w/2, r.y+r.d-48); const tx = el("text",{x:sx,y:sy,"text-anchor":"middle",fill:"#8B7566","font-size":15,"font-weight":600,"pointer-events":"none",transform:`translate(${sx},${sy}) matrix(${C},${S},${-C},${S},0,0) translate(${-sx},${-sy})`},gFloor); tx.textContent = r.name; tx.dataset.room = r.id; });
+  [[540,30,180,130,"#ecd9e6"],[770,30,200,140,"#efe3d3"],[1040,130,120,60,"#efe3d3"],[1040,330,150,110,"#ece5da"],[790,320,170,130,"#e3e8da"],[530,320,190,140,"#efe2d2"],[40,130,120,60,"#efe3d3"]].forEach(([x,y,w,d,c]) => { const p = poly(gFloor,[[x,y],[x+w,y],[x+w,y+d],[x,y+d]],c); p.dataset.room = roomAt(x,y); p.setAttribute("pointer-events","none"); });
   const W="#f7f2ea",WS="#d8cab8",WF="#e6dacb";
-  [250,500,750].forEach(x => { add(box(x-3,0,0,6,200,34,W,WS,WF),x+100,-1,-1); add(box(x-3,280,0,6,200,34,W,WS,WF),x+380,-1,-1); });
-  OFF_ROOMS.forEach(r => { const y = r.y < 200 ? 197 : 280; add(box(r.x,y,0,95,6,34,W,WS,WF),r.x+47+y,-1,-1); add(box(r.x+155,y,0,95,6,34,W,WS,WF),r.x+200+y,-1,-1); });
+  [250,500,1000].forEach(x => add(box(x-3,0,0,6,200,34,W,WS,WF),x+100,-1,-1)); [250,500,750,1000].forEach(x => add(box(x-3,280,0,6,200,34,W,WS,WF),x+380,-1,-1));
+  OFF_ROOMS.forEach(r => { const y = r.y < 200 ? 197 : 280, h = r.w/2 - 30; add(box(r.x,y,0,h,6,34,W,WS,WF),r.x+h/2+y,-1,-1); add(box(r.x+r.w/2+30,y,0,h,6,34,W,WS,WF),r.x+r.w-h/2+y,-1,-1); });
   const glows = [];
   const glow = (x,y,z,r) => { const [a,b] = P(x,y,z); glows.push(el("circle",{cx:a,cy:b,r,fill:"url(#ofGlow)",class:"ofgl"},gGlow)); };
   const desk = (x,y,laptop=true) => { const g = box(x,y,0,80,40,30,"#fffdf8","#d9cbb9","#e8dccb"); if(laptop){ g.appendChild(box(x+26,y+8,30,26,18,2,"#cfc6bd","#b9aea3")); el("polygon",{points:pts([[x+26,y+8,32],[x+52,y+8,32],[x+52,y+8,50],[x+26,y+8,50]]),fill:"#3a2d42"},g); el("polygon",{points:pts([[x+28,y+8,35],[x+50,y+8,35],[x+50,y+8,48],[x+28,y+8,48]]),fill:"#8d7fb0",class:"ofscr"},g); } return add(g,x+y+40,x,y); };
@@ -1023,7 +1062,19 @@ function offScene(){
   { const g = box(540,60,0,170,44,30,"#fffdf8","#d9cbb9","#e8dccb"); [555,645].forEach(x => { g.appendChild(box(x+10,68,30,26,18,2,"#cfc6bd","#b9aea3")); el("polygon",{points:pts([[x+10,68,32],[x+36,68,32],[x+36,68,50],[x+10,68,50]]),fill:"#3a2d42"},g); el("polygon",{points:pts([[x+12,68,35],[x+34,68,35],[x+34,68,48],[x+12,68,48]]),fill:"#b89bc9",class:"ofscr"},g); }); add(g,680,540,60); }
   { const g = box(700,20,0,18,18,30,"#c8a26a","#a9864f"); const [a,b] = P(709,29,44); [[-6,-2,"#d9a3c0"],[5,-4,"#c9a0dc"],[0,-10,"#e8b8cf"],[-2,-6,"#f3d0e0"]].forEach(([dx,dy,c]) => el("circle",{cx:a+dx,cy:b+dy,r:6,fill:c},g)); add(g,720,700,20); }
   lamp(520,170);
-  desk(830,70); plant(960,30); lamp(960,170);
+  desk(1080,70); desk(1080,130,false); plant(1210,30); lamp(1210,170);
+  // مكتب رهف ورنا: جلسة وكنب ومكتبة وورد
+  add(box(800,40,0,150,34,20,"#a48a78","#8B7566","#977e6c"),840,800,40); add(box(800,40,20,150,10,22,"#b59b88","#8B7566"),838,800,40);
+  add(box(790,40,0,12,34,30,"#b59b88","#8B7566"),835,790,40); add(box(948,40,0,12,34,30,"#b59b88","#8B7566"),990,948,40);
+  add(box(830,100,0,90,40,14,"#fffdf8","#d9cbb9","#e8dccb"),945,830,100);
+  { const g = el("g"); const [a,b] = P(875,118,14); el("ellipse",{cx:a,cy:b-4,rx:7,ry:3,fill:"#c8a26a"},g); [[-4,-10,"#d9a3c0"],[3,-12,"#c9a0dc"],[0,-16,"#e8b8cf"]].forEach(([dx,dy,c]) => el("circle",{cx:a+dx,cy:b+dy,r:4,fill:c},g)); el("rect",{x:a+10,y:b-9,width:10,height:7,rx:1.5,fill:"#fff",stroke:"#d9cbb9"},g); add(g,990,875,118); }
+  add(box(760,20,0,26,14,86,"#efe6da","#d2c2ae","#e3d6c4"),790,760,20);
+  { const g = el("g"); [[0,"#b48db6"],[1,"#C8A26A"],[2,"#e9a6bd"]].forEach(([i,c]) => { const [a,b] = P(765+i*7,27,30+i*20); el("rect",{x:a-3,y:b-12,width:6,height:12,rx:1,fill:c},g); }); add(g,792,760,27); }
+  add(box(720,120,0,30,30,22,"#d8c3a5","#c8ae8a"),860,720,120);
+  plant(965,20); plant(965,165); lamp(780,170); glow(875,110,40,50);
+  // الحسابات
+  desk(1060,330); add(box(1210,300,0,26,40,80,"#d9c7b0","#bfa98f","#cdb89e"),1520,1210,300); plant(1215,440); lamp(1030,440);
+  { const g = el("g"); const [a,b] = P(1140,345,30); el("rect",{x:a-8,y:b-10,width:12,height:9,rx:1.5,fill:"#fff",stroke:"#d9cbb9"},g); el("line",{x1:a-6,y1:b-7,x2:a+2,y2:b-7,stroke:"#c8a26a"},g); add(g,1485,1140,345); }
   desk(70,350); desk(160,380); add(box(20,300,0,40,26,80,"#d9c7b0","#bfa98f","#cdb89e"),330,20,300);
   { const g = box(210,300,0,30,20,22,"#fff","#e3dbd1"); const [a,b] = P(225,310,22); ["#c9a0dc","#e8b8cf","#C8A26A"].forEach((c,i) => el("rect",{x:a-12+i*8,y:b-12,width:7,height:10,rx:1.5,fill:c},g)); add(g,520,210,300); }
   add(box(300,320,0,90,40,30,"#ffffff","#e3dbd1","#efe9e2"),680,300,320);
@@ -1078,7 +1129,7 @@ function offScene(){
   const say = (t, txt, ms) => { t.sayUntil = performance.now() + ms; t.bt.textContent = txt; const w = t.bt.getComputedTextLength() + 26; t.br.setAttribute("x", -w/2); t.br.setAttribute("width", w); };
   const pt = (x,y) => ({x,y});
   const route = (from, to, dest) => { const a = offRoom(from), b = offRoom(to), p = []; if(a !== b) p.push(pt(a.door[0],a.door[1]), pt(a.door[0],OFF_CORR), pt(b.door[0],OFF_CORR), pt(b.door[0],b.door[1])); p.push(pt(...dest)); return p; };
-  const spots = {boss:[[600,165],[640,170],[690,160]], rest:[[850,385],[900,385],[830,455]]};
+  const spots = {boss:[[620,170],[820,160],[900,160],[740,175]], rest:[[850,385],[900,385],[830,455]]};
   const rnd = a => a[Math.floor(Math.random()*a.length)];
   function errand(t){
     const r = Math.random(); let room, dest, txt;
@@ -3135,7 +3186,7 @@ function saveRepSet(){
 if(location.hash === "#office" || (innerWidth >= 900 && matchMedia("(pointer:fine)").matches)){ tab = "today"; sub.today = "office"; try{ history.replaceState(null, "", location.pathname); }catch(e){} }
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2027-01-02p";
+const BUILD = "2027-01-02q";
 let lastVerCheck = 0, newBuild = "";
 async function hardRefresh(){
   const b = $("#refbtn"); if(b.classList.contains("spin")) return; b.classList.add("spin");
