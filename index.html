@@ -124,6 +124,22 @@ html.ofopen,html.ofopen body{overflow:hidden}
 .ofdate{color:var(--muted);font-size:14px;margin-top:4px}
 .ofhr{display:flex;align-items:center;gap:12px}
 .appsw{display:flex;background:rgba(231,217,198,.6);border:1px solid var(--line);border-radius:99px;padding:3px;gap:2px}.appsw>*{padding:7px 14px;border-radius:99px;font-size:14px;text-decoration:none;color:var(--taupe);white-space:nowrap;min-height:36px;display:flex;align-items:center}.appsw .on{background:#fff;color:var(--violet);font-weight:700;box-shadow:0 2px 8px rgba(139,117,102,.18)}.appsw a:hover{background:rgba(255,255,255,.5)}
+.ofcalh{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.ofcaln{display:flex;align-items:center;gap:6px}.ofcaln b{font-family:Amiri,serif;font-size:20px;color:var(--violet);min-width:120px;text-align:center}
+.ofcaln button{border:1px solid var(--line);background:var(--cream);border-radius:12px;min-width:40px;min-height:40px;font:inherit;font-size:20px;color:var(--taupe);cursor:pointer}.ofcaln .tdb{font-size:13px;padding:0 12px}
+.ofcleg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-bottom:8px}.ofcleg span{display:flex;align-items:center;gap:5px}.ofcleg em,.ofdots em,.ofbul{display:inline-block;width:8px;height:8px;border-radius:50%;flex:none}
+.ofcw,.ofcg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.ofcw span{text-align:center;font-size:12px;color:var(--taupe);padding-bottom:2px}
+.ofcd{min-height:96px;background:var(--cream);border:1px solid var(--line);border-radius:12px;padding:5px;display:flex;flex-direction:column;gap:3px;text-align:start;font:inherit;color:var(--text);cursor:pointer;overflow:hidden}
+.ofcd b{font-family:Amiri,serif;font-size:17px;color:var(--violet);line-height:1}.ofcd.sun{background:#f0ebe4}.ofcd.past{opacity:.6}
+.ofcd.tdy{border-color:var(--gold);background:#fbf3e6}.ofcd.tdy b{color:var(--gold)}.ofcd.sel{box-shadow:0 0 0 2px var(--violet) inset}
+.ofcd i{font-style:normal;font-size:10.5px;border-radius:6px;padding:1px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text)}
+.ofcd small{font-size:10px;color:var(--muted)}.ofdots{display:none;gap:3px;margin-top:auto}
+i.ofce-ap{background:#f3e6d0}i.ofce-gf{background:#f8dde7}i.ofce-in{background:#e8dcf0}i.ofce-ct{background:#e3ebdc}i.ofce-gc{background:#e9e6e2}i.ofce-oc{background:#fbecc9}
+em.ofce-ap{background:var(--gold)}em.ofce-gf{background:#e39bb8}em.ofce-in{background:#8F6AA8}em.ofce-ct{background:#8fa37f}em.ofce-gc{background:#a7a2ad}em.ofce-oc{background:#e0b84a}
+.ofcday{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}.ofcday .lrow{gap:10px}
+@media(max-width:640px){.ofcd{min-height:52px;align-items:center;padding:4px 2px}.ofcd i,.ofcd small{display:none}.ofdots{display:flex}.ofcw,.ofcg{gap:3px}}
+
 .ofclock{font-family:Amiri,serif;font-size:30px;color:var(--taupe)}
 .ofstats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
 .ofstat{background:rgba(255,253,249,.8);border:1px solid var(--line);border-radius:16px;padding:12px 14px;box-shadow:0 6px 18px rgba(139,117,102,.08)}
@@ -775,6 +791,35 @@ function offFilter(id){ OFF.room = id; document.querySelectorAll("#ofChips butto
   document.querySelectorAll("#offSvg [data-room]").forEach(e => e.classList.toggle("ofdim", id !== "all" && e.dataset.room !== id));
   const first = (OFF.team||[]).find(t => t.room === id); if(first) offSelect(first.id); }
 
+function offCalEvents(ds){
+  const ev = [], safe = f => { try { f(); } catch(e){} };
+  safe(() => DB.appointments.filter(a => a.date === ds && !a.cancelled).sort((a,b) => String(a.time||"").localeCompare(String(b.time||""))).forEach(a => ev.push({k:"ap", t:(a.time ? niceTime(a.time) + " " : "") + (a.client||"عميلة"), s:svcFull(String(a.service||"").replace(/^مشهورة:\s*/,"")), on:`showAppt('${jsq(a.id)}')`})));
+  safe(() => DB.gifts.filter(g => giftExp(g) === ds && !["used"].includes(giftState(g))).forEach(g => ev.push({k:"gf", t:"تنتهي قيفت كارد " + (g.to||""), s:g.no||"", on:`showGift('${jsq(g.id)}')`})));
+  safe(() => DB.influencers.filter(x => x.date === ds).forEach(x => { if(!DB.appointments.some(a => a.infId === x.id && a.date === ds)) ev.push({k:"in", t:"مشهورة: " + (x.name||""), s:x.code||"", on:`showInf('${jsq(x.id)}')`}); }));
+  safe(() => DB.occasions.filter(o => o.date === ds).forEach(o => ev.push({k:"oc", t:o.name||"مناسبة", s:o.note||""})));
+  safe(() => DB.content.filter(p => p.date === ds).forEach(p => ev.push({k:"ct", t:p.title||"بوست", s:p.platform === "tt" ? "تيك توك" : "انستقرام", on:`offClose(['content',{content:'${jsq(p.platform||"ig")}'}])`})));
+  safe(() => GCAL.filter(g => g.date === ds && !DB.appointments.some(a => a.eventId === g.id)).forEach(g => ev.push({k:"gc", t:(g.allDay ? "" : niceTime(g.time) + " ") + (g.title||""), s:"قوقل كالندر"})));
+  return ev;
+}
+function offCalHtml(){
+  const t = today(); OFF.calM = OFF.calM || t.slice(0,7); OFF.calD = OFF.calD || t;
+  const [y, m] = OFF.calM.split("-").map(Number); const days = new Date(y, m, 0).getDate(), lead = (new Date(y, m-1, 1).getDay() + 1) % 7;
+  let cells = ""; for(let i = 0; i < lead; i++) cells += `<span class="ofce"></span>`;
+  for(let d = 1; d <= days; d++){ const ds = y + "-" + pad(m) + "-" + pad(d), ev = offCalEvents(ds), sun = new Date(y, m-1, d).getDay() === 0;
+    cells += `<button class="ofcd${ds===t?" tdy":""}${ds===OFF.calD?" sel":""}${sun?" sun":""}${ds<t?" past":""}" onclick="OFF.calD='${ds}';offCalDraw()"><b>${AR(d)}</b>` +
+      ev.slice(0,3).map(e => `<i class="ofce-${e.k}">${esc(e.t)}</i>`).join("") + (ev.length > 3 ? `<small>+${AR(ev.length-3)}</small>` : "") +
+      `<span class="ofdots">${ev.slice(0,4).map(e => `<em class="ofce-${e.k}"></em>`).join("")}</span></button>`; }
+  const sel = offCalEvents(OFF.calD);
+  return `<div class="ofcalh"><h3 class="ofh" style="margin:0">الكالندر</h3><div class="ofcaln"><button onclick="offCalMove(-1)" aria-label="الشهر اللي قبل">›</button><b>${MONTHS[m-1]} ${AR(y)}</b><button onclick="offCalMove(1)" aria-label="الشهر الجاي">‹</button><button class="tdb" onclick="OFF.calM=today().slice(0,7);OFF.calD=today();offCalDraw()">اليوم</button></div></div>
+    <div class="ofcleg"><span><em class="ofce-ap"></em>مواعيد</span><span><em class="ofce-gf"></em>قيفت كارد</span><span><em class="ofce-in"></em>مشاهير</span><span><em class="ofce-ct"></em>محتوى</span><span><em class="ofce-gc"></em>قوقل كالندر</span></div>
+    <div class="ofcw">${["سبت","أحد","اثنين","ثلاثاء","أربعاء","خميس","جمعة"].map(x => `<span>${x}</span>`).join("")}</div>
+    <div class="ofcg">${cells}</div>
+    <div class="ofcday"><div class="row between"><b>${niceDate(OFF.calD)}</b><button class="btn sm soft" onclick="formAppt(null,null,{date:'${OFF.calD}'})">+ موعد</button></div>` +
+    (sel.length ? sel.map(e => `<div class="lrow"${e.on ? ` onclick="${e.on}"` : ""}><em class="ofce-${e.k} ofbul"></em><div class="grow"><div class="nm">${esc(e.t)}</div>${e.s ? `<div class="sb">${esc(e.s)}</div>` : ""}</div>${e.on ? `<span class="meta">‹</span>` : ""}</div>`).join("") : `<div class="empty" style="padding:10px">ما فيه شي بهاليوم</div>`) + `</div>`;
+}
+function offCalDraw(){ const c = $("#ofCal"); if(c) c.innerHTML = offCalHtml(); }
+function offCalMove(n){ const [y, m] = OFF.calM.split("-").map(Number); const d = new Date(y, m-1+n, 1); OFF.calM = d.getFullYear() + "-" + pad(d.getMonth()+1); offCalDraw(); }
+
 function vOffice(){ return `<div class="empty" style="padding:30px 10px">المكتب مفتوح بالشاشة الكاملة<br><button class="btn soft" style="margin-top:12px" onclick="officeMount()">افتحيه</button></div>`; }
 function offClose(to){
   cancelAnimationFrame(OFF.raf); const f = $("#offFull"); if(f) f.remove(); document.documentElement.classList.remove("ofopen");
@@ -801,6 +846,7 @@ function offPanels(){
     <button class="btn soft block" style="margin-top:10px" onclick="openReport()">التقرير الشهري</button><div class="meta" style="margin-top:6px">الدخل الكامل في فريشا</div>`);
   set("ofPerson", `<h3 class="ofh">مين هنا؟</h3>` + offCardHtml());
   set("ofTeam", offTeamHtml());
+  set("ofCal", offCalHtml());
   (OFF.team||[]).forEach(tm => { tm.real = (w[tm.id] || []).map(i => i.txt); });
 }
 
@@ -813,7 +859,7 @@ function offTick(){ const d = new Date(), h = d.getHours(); const g = $("#ofHell
 function officeMount(){
   if($("#offFull")){ offPanels(); return; }
   const logo = (document.querySelector("header.top img") || {}).src || "";
-  const nav = [["المكتب",""],["المواعيد","offClose(['today',{today:'cal'}])"],["العميلات","offClose(['clients',{clients:'list'}])"],["القيفت كارد","offClose(['clients',{clients:'gifts',gifts:'active'}])"],["المشاهير","offClose(['influencers',{influencers:'active'}])"],["المحتوى","offClose(['content',{}])"],["الرسائل","offClose(['messages',{}])"],["التقرير","openReport()"],["Brain Dump 🧠","location.href='https://rallharthi7-cloud.github.io/Brain-Dump/'"]];
+  const nav = [["المكتب",""],["المواعيد","offClose(['today',{today:'cal'}])"],["العميلات","offClose(['clients',{clients:'list'}])"],["القيفت كارد","offClose(['clients',{clients:'gifts',gifts:'active'}])"],["المشاهير","offClose(['influencers',{influencers:'active'}])"],["المحتوى","offClose(['content',{}])"],["الرسائل","offClose(['messages',{}])"],["الكالندر","document.getElementById('ofCal').scrollIntoView({behavior:'smooth'})"],["التقرير","openReport()"],["Brain Dump 🧠","location.href='https://rallharthi7-cloud.github.io/Brain-Dump/'"]];
   const f = document.createElement("div"); f.id = "offFull"; f.className = "offfull";
   f.innerHTML = `<div class="ofx"><aside class="ofside"><img src="${logo}" alt="November Home Salon">
     <nav>${nav.map(([l,on],i) => `<button class="${i?"":"on"}" ${on?`onclick="${on}"`:""}>${l}</button>`).join("")}</nav>
@@ -826,6 +872,7 @@ function officeMount(){
       <div class="ofstage"><svg id="offSvg" viewBox="-440 -150 1320 900" role="img" aria-label="مكتب نوفمبر"></svg></div></section>
       <div class="ofcol"><section class="ofcard" id="ofDecide"></section><section class="ofcard" id="ofPerson"></section></div></div>
     <div class="ofrow"><section class="ofcard" id="ofTasks"></section><section class="ofcard" id="ofWeek"></section><section class="ofcard" id="ofMoney"></section></div>
+    <section class="ofcard" id="ofCal"></section>
     <section class="ofcard"><h3 class="ofh">الفريق</h3><div class="ofteam" id="ofTeam"></div></section>
     <div class="meta" style="text-align:center;padding:14px 0 30px">نوفمبر ✨</div></main></div>`;
   document.body.appendChild(f); document.documentElement.classList.add("ofopen");
@@ -2988,7 +3035,7 @@ function saveRepSet(){
 if(location.hash === "#office"){ tab = "today"; sub.today = "office"; try{ history.replaceState(null, "", location.pathname); }catch(e){} }
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2027-01-02d";
+const BUILD = "2027-01-02e";
 let lastVerCheck = 0, newBuild = "";
 async function hardRefresh(){
   const b = $("#refbtn"); if(b.classList.contains("spin")) return; b.classList.add("spin");
