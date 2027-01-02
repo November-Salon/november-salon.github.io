@@ -1020,7 +1020,7 @@ function offScene(){
       const tf = `translate(${sx.toFixed(1)},${sy.toFixed(1)})`;
       t.g.setAttribute("transform", tf + " scale(1.35)"); t.ov.setAttribute("transform", tf); t.b.setAttribute("transform", `translate(0,${-bob})`);
       t.bub.setAttribute("opacity", now < t.sayUntil ? 1 : 0);
-      const dim = OFF.room && OFF.room !== "all" && t.room !== OFF.room && t.at !== OFF.room; t.g.classList.toggle("ofdim", dim); t.ov.classList.toggle("ofdim", dim);
+      const dim = !!(OFF.room && OFF.room !== "all" && t.room !== OFF.room && t.at !== OFF.room); t.g.classList.toggle("ofdim", dim); t.ov.classList.toggle("ofdim", dim);
     });
     objs.forEach(o => { if(o.t) o.k = o.t.x + o.t.y + 2; });
     objs.sort((a,b) => a.k - b.k).forEach(o => gObj.appendChild(o.g));
@@ -3044,7 +3044,7 @@ function saveRepSet(){
 if(location.hash === "#office" || (innerWidth >= 900 && matchMedia("(pointer:fine)").matches)){ tab = "today"; sub.today = "office"; try{ history.replaceState(null, "", location.pathname); }catch(e){} }
 (function(){ const m = location.hash.match(/^#api=(.+)$/); if(m){ try{ const u = decodeURIComponent(m[1]); if(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && (!apiUrl() || apiUrl() === u || confirm("هالرابط بيغيّر ربط التطبيق لقوقل شيت ثاني.\nإذا ما أرسلتيه لنفسك أو ما تعرفين مصدره اضغطي «إلغاء».\n\nتبين تغيرين الربط؟"))){ saveApi(u); setTimeout(()=>toast("انربط التطبيق بقوقل شيت ✓ 💜"), 600); } }catch(e){} history.replaceState(null, "", location.pathname); } })();
 drawTabs(); setSync(apiUrl() ? "ok" : "local"); render(); pull();
-const BUILD = "2027-01-02f";
+const BUILD = "2027-01-02g";
 let lastVerCheck = 0, newBuild = "";
 async function hardRefresh(){
   const b = $("#refbtn"); if(b.classList.contains("spin")) return; b.classList.add("spin");
